@@ -55,7 +55,7 @@ public class ModernClickGui extends Screen {
    private static final int COL_GAP = 8;
    private static final int NUM_COLS = 3;
    public static final List<String> HUD_MODULES = List.of("Armor Status", "Potions", "Inventory HUD", "Cooldowns", "Watermark", "Keybinds", "Target HUD", "Info HUD", "Saturation HUD", "GPS", "Scoreboard HUD", "Lexora IRC", "Emotes", "Hit Indicator", "TNT Detect", "Notifications");
-   public static final List<String> VISUAL_MODULES = List.of("Crosshair", "Target ESP", "Animations", "Aspect Ratio", "View Model", "Hit Sounds", "Ft Helper", "HW Helper", "China Hat", "Particles", "Jump Circles", "Item Physics", "Hit Color", "Hit Wave", "Prediction", "Full Bright", "Block Overlay", "Hand Shaders", "Trails", "Custom Hitboxes", "Nimb", "World Customizer", "AuraParticles", "Motion Clones", "Kill Effect", "Motion Blur", "Taksa", "Custom Swords", "Atmosphere", "Virtual Desktop", "Kinetic Lyrics");
+   public static final List<String> VISUAL_MODULES = List.of("Crosshair", "Target ESP", "Animations", "Aspect Ratio", "View Model", "Hit Sounds", "Ft Helper", "HW Helper", "China Hat", "Particles", "Jump Circles", "Item Physics", "Hit Color", "Hit Wave", "Hit Bubble", "Prediction", "Full Bright", "Block Overlay", "Hand Shaders", "Trails", "Custom Hitboxes", "Nimb", "World Customizer", "AuraParticles", "Motion Clones", "Kill Effect", "Motion Blur", "Taksa", "Custom Swords", "Atmosphere", "Virtual Desktop", "Kinetic Lyrics");
    public static final List<String> UTILS_MODULES = List.of("Auto Sprint", "Item Swap", "Elytra Swap", "Fake Player", "Fast EXP", "Auto Eat", "Free Look", "Auto Respawn", "Totem Indicator", "Loot Notifier", "Auto Leave", "Shift Tap", "Fast Swap", "Item Scroller", "PvP Save", "Lock Slot", "Item Highlighter", "Healing Helper", "Streamer Mode", "No Render", "Optimization", "Zoom", "Tape Mouse", "Self Nametags", "Armor Durability", "Totem Sound");
    public static final String TAB_ALL = "All";
    public static final String TAB_HUD = "HUD";
@@ -276,16 +276,11 @@ public class ModernClickGui extends Screen {
 
    public static void playSound(String name) {
       if (!"Off".equalsIgnoreCase((String)ClientData.modeSettings.getOrDefault("GuiSounds", "On"))) {
-         MinecraftClient client = MinecraftClient.getInstance();
-         if (client != null && client.world != null) {
-            try {
-               Identifier id = Identifier.of("lexoravisauls", name);
-               client.getSoundManager().play(PositionedSoundInstance.master(SoundEvent.of(id), 1.0F, 1.0F));
-            } catch (Exception var3) {
-            }
+         try {
+            com.lexoravisauls.client.utils.SoundUtil.playCustomSound(name, 1.0F);
+         } catch (Exception ignored) {
          }
       }
-
    }
 
    public static void playModuleToggleSound(boolean enabled) {
@@ -1974,7 +1969,7 @@ public class ModernClickGui extends Screen {
             BindManager.setStoredBindValue(this.bindingTarget, -1);
             ClientData.moduleBinds.remove(this.bindingTarget);
             this.bindingTarget = null;
-            playSound("click");
+            playSound("unbind");
             ConfigManager.saveConfig();
             return true;
          } else {
@@ -1982,7 +1977,7 @@ public class ModernClickGui extends Screen {
             BindManager.setStoredBindValue(this.bindingTarget, mouseBindCode);
             ClientData.moduleBinds.put(this.bindingTarget, mouseBindCode);
             this.bindingTarget = null;
-            playSound("click");
+            playSound("bind");
             ConfigManager.saveConfig();
             return true;
          }
@@ -1995,7 +1990,7 @@ public class ModernClickGui extends Screen {
                   String target = key.substring(5);
                   BindManager.setStoredBindValue(target, -1);
                   ClientData.moduleBinds.remove(target);
-                  playSound("click");
+                  playSound("unbind");
                   ConfigManager.saveConfig();
                   return true;
                }
@@ -2034,13 +2029,13 @@ public class ModernClickGui extends Screen {
                int[] doneB = (int[])this.clickBounds.get("palette_done");
                if (doneB != null && this.inside((float)mouseX, (float)mouseY, (float)doneB[0], (float)doneB[1], (float)doneB[2], (float)doneB[3])) {
                   this.activeColorPickerKey = null;
-                  playSound("click");
+                  playSound("guicolorclose");
                   return true;
                }
 
                if (!this.inside((float)mouseX, (float)mouseY, hX - 5.0F, hY - 5.0F, hudW + 10.0F, hudH + 10.0F)) {
                   this.activeColorPickerKey = null;
-                  playSound("click");
+                  playSound("guicolorclose");
                }
 
                return true;
@@ -2096,6 +2091,9 @@ public class ModernClickGui extends Screen {
                float[] b = (float[])e.getValue();
                if (this.inside((float)mouseX, (float)mouseY, b[0], b[1], b[2], b[3])) {
                   this.draggingSlider = key;
+                  this.lastSliderSoundX = Float.NaN;
+                  this.sliderWasAtMax = false;
+                  this.sliderWasAtMin = false;
                   this.updateSliderValue(key, (float)mouseX, b);
                   return true;
                }
@@ -2294,6 +2292,7 @@ public class ModernClickGui extends Screen {
          String[] opts = parts.length > 1 ? parts[1].split(",") : new String[0];
          if (this.activeDropdownKey != null && this.activeDropdownKey.equals(sKey)) {
             this.activeDropdownKey = null;
+            playSound("click");
          } else {
             this.activeDropdownKey = sKey;
             this.activeDropdownOptions = Arrays.asList(opts);
@@ -2305,22 +2304,21 @@ public class ModernClickGui extends Screen {
                this.dropdownY = (float)(b[1] + b[3] + 2);
                this.dropdownW = (float)b[2];
             }
+            playSound("mode");
          }
-
-         playSound("click");
       } else if (key.startsWith("set_mode:")) {
          String[] parts = key.substring(9).split(":");
          if (parts.length >= 2) {
             ClientData.modeSettings.put(parts[0], parts[1]);
             this.activeDropdownKey = null;
-            playSound("click");
+            playSound("mode");
             ConfigManager.saveConfig();
          }
       } else if (key.startsWith("color:")) {
          this.activeColorPickerKey = key.substring(6);
          this.colorPickerX = clickX;
          this.colorPickerY = clickY;
-         playSound("click");
+         playSound("guicolorselect");
       } else if (key.equals("party:toggle")) {
          if (LexoraPartyManager.inParty()) {
             LexoraPartyClient.leaveParty(this.client);
@@ -2482,12 +2480,33 @@ public class ModernClickGui extends Screen {
 
    }
 
+   private float lastSliderSoundX = Float.NaN;
+   private boolean sliderWasAtMax = false;
+   private boolean sliderWasAtMin = false;
+
    private void updateSliderValue(String key, float mouseX, float[] b) {
       float min = b[4];
       float max = b[5];
       float norm = Math.max(0.0F, Math.min(1.0F, (mouseX - b[0]) / b[2]));
       float val = min + norm * (max - min);
       ClientData.numSettings.put(key, val);
+
+      if (norm >= 0.999F) {
+         if (!this.sliderWasAtMax) {
+            playSound("sliderenable");
+            this.sliderWasAtMax = true;
+         }
+         this.sliderWasAtMin = false;
+      } else if (norm <= 0.001F) {
+         if (!this.sliderWasAtMin) {
+            playSound("sliderdisable");
+            this.sliderWasAtMin = true;
+         }
+         this.sliderWasAtMax = false;
+      } else {
+         this.sliderWasAtMax = false;
+         this.sliderWasAtMin = false;
+      }
    }
 
    private void updatePadValue(String key, float mouseX, float mouseY, float[] b) {
@@ -2598,6 +2617,9 @@ public class ModernClickGui extends Screen {
    public boolean mouseReleased(double mouseX, double mouseY, int button) {
       if (button == 0) {
          this.draggingSlider = null;
+         this.lastSliderSoundX = Float.NaN;
+         this.sliderWasAtMax = false;
+         this.sliderWasAtMin = false;
          this.draggingPad = null;
          this.draggingCrosshair = false;
          this.draggingSv = false;
@@ -2641,13 +2663,14 @@ public class ModernClickGui extends Screen {
          if (keyCode != 256 && keyCode != 261) {
             BindManager.setStoredBindValue(this.bindingTarget, keyCode);
             ClientData.moduleBinds.put(this.bindingTarget, keyCode);
+            playSound("bind");
          } else {
             BindManager.setStoredBindValue(this.bindingTarget, -1);
             ClientData.moduleBinds.remove(this.bindingTarget);
+            playSound("unbind");
          }
 
          this.bindingTarget = null;
-         playSound("click");
          ConfigManager.saveConfig();
          return true;
       } else {

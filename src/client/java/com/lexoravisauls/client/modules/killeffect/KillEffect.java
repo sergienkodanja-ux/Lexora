@@ -36,4 +36,7 @@ public interface KillEffect<T> {
 
     /** Total lifetime of this instance, in ticks (20 ticks = 1 second). */
     int getDurationTicks(T state);
+
+    /** Called on each client tick while the effect is alive. */
+    default void tick(T state) {}
 }

@@ -64,6 +64,7 @@ public class GuiLocalization {
         MODULE_INFO.put("Damage Tilt", new String[]{"Наклон урона", "Реалистичный наклон камеры при получении урона", "Damage Tilt", "Realistic camera tilt upon receiving damage"});
         MODULE_INFO.put("Full Bright", new String[]{"Яркость", "Максимальная яркость в пещерах и ночью", "Full Bright", "Maximum gamma brightness in caves and at night"});
         MODULE_INFO.put("Hit Color", new String[]{"Цвет урона", "Кастомная вспышка при ударе по сущностям", "Hit Color", "Custom flash color when hitting entities"});
+        MODULE_INFO.put("Hit Bubble", new String[]{"Круги удара", "Плавный вращающийся круг с анимацией на месте удара", "Hit Bubble", "Smooth rotating animated bubble circle at hit position"});
         MODULE_INFO.put("Item Physics", new String[]{"Физика предметов", "Реалистичное падение и вращение выброшенных вещей", "Item Physics", "Realistic physics and drop rotation for items"});
         MODULE_INFO.put("Jump Circles", new String[]{"Круги прыжка", "Эффектные расширяющиеся круги под ногами при прыжке", "Jump Circles", "Expanding shockwave circles under feet on jump"});
         MODULE_INFO.put("No Bad Effects", new String[]{"Убрать негатив", "Скрывает эффекты слепоты, тошноты и темноты", "No Bad Effects", "Hides blindness, nausea and darkness visual effects"});
@@ -146,8 +147,8 @@ public class GuiLocalization {
         // Hit Color
         SETTING_INFO.put("Hit Color Alpha", new String[]{"Прозрачность", "Яркость вспышки при ударе", "Flash Opacity", "Brightness of damage flash"});
 
-        // GPS / Emotes / IRC
         SETTING_INFO.put("GPS Range", new String[]{"Радиус меток", "Максимальная дистанция отображения", "Waypoint Range", "Max rendering distance for pins"});
+        SETTING_INFO.put("IRC Sound", new String[]{"Звук уведомлений", "Звук при получении сообщений в IRC", "IRC Sound", "Audio alert on incoming IRC messages"});
         SETTING_INFO.put("IRC Notification Sound", new String[]{"Звук сообщений", "Звук при получении нового сообщения", "Message Sound", "Audio alert on incoming message"});
     }
 

@@ -128,6 +128,9 @@ public final class KillEffectTestCommand {
         if (lower.contains("divine") || lower.contains("wrath") || lower.contains("гнев") || lower.contains("бож")) {
             return KillEffectType.DIVINE_WRATH;
         }
+        if (lower.contains("splatter") || lower.contains("splash") || lower.contains("брызг") || lower.contains("капл") || lower.contains("физик")) {
+            return KillEffectType.BLOOD_SPLATTER;
+        }
         if (lower.contains("blood") || lower.contains("nova") || lower.contains("кров") || lower.contains("разрыв")) {
             return KillEffectType.BLOOD_NOVA;
         }

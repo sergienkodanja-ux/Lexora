@@ -12,15 +12,86 @@ import org.joml.Matrix4f;
 
 public class ModernGuiRender {
 
+    public static final float[] NO_CUTS = {0f, 0f, 0f, 0f};
+
+    private static float[] toArray(org.joml.Vector4f v) {
+        if (v == null) return NO_CUTS;
+        return new float[]{v.x, v.y, v.z, v.w};
+    }
+
+    public static void glass(float x, float y, float width, float height,
+                             float alpha, float radius, int tintColor,
+                             float distortion, float waveSize, float edgeLight, float shine) {
+        float[] radii = {radius, radius, radius, radius};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(x, y, width, height, alpha, radii, NO_CUTS, tintColor,
+                        distortion, waveSize, edgeLight, shine);
+    }
+
+    public static void glass(float x, float y, float width, float height,
+                             float alpha, float radius,
+                             float distortion, float waveSize) {
+        glass(x, y, width, height, alpha, radius, 0, distortion, waveSize, 0f, 0f);
+    }
+
+    public static void glass(float x, float y, float width, float height,
+                             float alpha, float topLeft, float topRight, float bottomRight, float bottomLeft,
+                             int tintColor, float distortion, float waveSize, float edgeLight, float shine) {
+        float[] radii = {topLeft, topRight, bottomRight, bottomLeft};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(x, y, width, height, alpha, radii, NO_CUTS, tintColor,
+                        distortion, waveSize, edgeLight, shine);
+    }
+
+    public static void glass(float x, float y, float width, float height,
+                             float alpha, float topLeft, float topRight, float bottomRight, float bottomLeft,
+                             org.joml.Vector4f cutSizes, int tintColor,
+                             float distortion, float waveSize, float edgeLight, float shine) {
+        float[] radii = {topLeft, topRight, bottomRight, bottomLeft};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(x, y, width, height, alpha, radii, toArray(cutSizes), tintColor,
+                        distortion, waveSize, edgeLight, shine);
+    }
+
+    public static void glass(float x1, float y1, float width1, float height1,
+                             float x2, float y2, float width2, float height2,
+                             float alpha, float radius, int tintColor,
+                             float distortion, float waveSize, float edgeLight, float shine,
+                             float mergeRadius) {
+        float[] radii = {radius, radius, radius, radius};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(x1, y1, width1, height1, x2, y2, width2, height2,
+                        alpha, radii, NO_CUTS, tintColor,
+                        distortion, waveSize, edgeLight, shine, mergeRadius);
+    }
+
+    public static void glass(DrawContext context, float x, float y, float width, float height,
+                             float alpha, float radius, int tintColor,
+                             float distortion, float waveSize, float edgeLight, float shine) {
+        Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
+        float[] radii = {radius, radius, radius, radius};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(matrix, x, y, width, height, alpha, radii, NO_CUTS, tintColor,
+                        distortion, waveSize, edgeLight, shine);
+    }
+
+    public static void glass(DrawContext context, float x1, float y1, float width1, float height1,
+                             float x2, float y2, float width2, float height2,
+                             float alpha, float radius, int tintColor,
+                             float distortion, float waveSize, float edgeLight, float shine,
+                             float mergeRadius) {
+        Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
+        float[] radii = {radius, radius, radius, radius};
+        LiquidGlassPipeline.getInstance()
+                .drawGlassBlur(matrix, x1, y1, width1, height1, x2, y2, width2, height2,
+                        alpha, radii, NO_CUTS, tintColor,
+                        distortion, waveSize, edgeLight, shine, mergeRadius);
+    }
+
     public static void drawLiquidGlass(DrawContext context, float x, float y, float w, float h, float borderRadius, float blurStrength, int tintColor) {
         Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
-
-        // ФИКС: Вытаскиваем альфу из цвета, чтобы стекло плавно исчезало вместе с худом!
         float rawAlpha = ((tintColor >> 24) & 0xFF) / 255.0f;
-        // Максимальная альфа в твоих худах обычно около 160 (0.62).
-        // Нормализуем её, чтобы при альфе 160 стекло было на 100% плотным, а при падении плавно растворялось.
         float globalAlpha = Math.min(1.0f, rawAlpha / 0.6f);
-
         MirageGlassPipeline.draw(matrix, x, y, w, h, borderRadius, blurStrength, tintColor, globalAlpha);
     }
 

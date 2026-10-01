@@ -274,7 +274,18 @@ public class NotifHudRenderer {
             boolean showIcons = com.lexoravisauls.client.core.ClientData.moduleStates.getOrDefault("Notif Icons",
                     com.lexoravisauls.client.gui.LexoraGui.moduleStates.getOrDefault("Notif Icons", true));
             float textStartX;
-            if (showIcons) {
+            if (notif.itemStack != null && !notif.itemStack.isEmpty()) {
+                // Отрисовываем миниатюру предмета (тотема/талисмана)
+                float iconX = PAD_X;
+                float iconY = (height - ICON_SIZE) * 0.5f;
+                context.getMatrices().push();
+                context.getMatrices().translate(iconX, iconY, 0);
+                float itemScale = ICON_SIZE / 16.0f;
+                context.getMatrices().scale(itemScale, itemScale, 1.0f);
+                context.drawItem(notif.itemStack, 0, 0);
+                context.getMatrices().pop();
+                textStartX = PAD_X + ICON_SIZE + ICON_PAD;
+            } else if (showIcons) {
                 // Рисуем иконку слева
                 Identifier iconTex = getIconForType(notif.type);
                 float iconX = PAD_X;
@@ -395,7 +406,8 @@ public class NotifHudRenderer {
             String statePart = notif.moduleEnabled ? "Enabled" : "Disabled";
             contentW = TOGGLE_WIDTH + 7f + width(basePart, FONT_SIZE) + width(statePart, FONT_SIZE);
         } else {
-            boolean showIcons = com.lexoravisauls.client.core.ClientData.moduleStates.getOrDefault("Notif Icons",
+            boolean hasItem = (notif.itemStack != null && !notif.itemStack.isEmpty());
+            boolean showIcons = hasItem || com.lexoravisauls.client.core.ClientData.moduleStates.getOrDefault("Notif Icons",
                     com.lexoravisauls.client.gui.LexoraGui.moduleStates.getOrDefault("Notif Icons", true));
             float iconSpace = showIcons ? (ICON_SIZE + ICON_PAD) : 0f;
             if (notif.isTimer) {

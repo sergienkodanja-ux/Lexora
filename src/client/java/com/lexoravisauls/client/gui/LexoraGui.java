@@ -63,6 +63,9 @@ public class LexoraGui extends Screen {
     private String draggingColorPicker = null;
     private String draggingHuePicker = null;
     private String draggingPad = null;
+    private float lastSliderSoundX = Float.NaN;
+    private boolean sliderWasAtMax = false;
+    private boolean sliderWasAtMin = false;
 
     private boolean draggingItemSV = false;
     private boolean draggingItemHue = false;
@@ -97,7 +100,7 @@ public class LexoraGui extends Screen {
 
     static {
         categories.put("HUD", Arrays.asList("Armor Status", "Potions", "Inventory HUD", "Cooldowns", "Watermark", "Keybinds", "Target HUD", "Info HUD", "Saturation HUD", "GPS", "Scoreboard HUD", "Lexora IRC","Emotes","Hit Indicator","TNT Detect", "Notifications"));
-        categories.put("Visual", Arrays.asList("Crosshair", "Target ESP", "Animations", "Aspect Ratio", "View Model", "Hit Sounds", "Ft Helper", "HW Helper", "China Hat", "Particles", "Jump Circles", "Item Physics", "Hit Color", "Hit Wave", "Prediction", "Full Bright", "Block Overlay", "Hand Shaders", "Trails", "Custom Hitboxes", "Nimb", "World Customizer", "AuraParticles", "Motion Clones","Kill Effect","Motion Blur", "Taksa", "Atmosphere", "Virtual Desktop", "Kinetic Lyrics"));
+        categories.put("Visual", Arrays.asList("Crosshair", "Target ESP", "Animations", "Aspect Ratio", "View Model", "Hit Sounds", "Ft Helper", "HW Helper", "China Hat", "Particles", "Jump Circles", "Item Physics", "Hit Color", "Hit Wave", "Hit Bubble", "Prediction", "Full Bright", "Block Overlay", "Hand Shaders", "Trails", "Custom Hitboxes", "Nimb", "World Customizer", "AuraParticles", "Motion Clones","Kill Effect","Motion Blur", "Taksa", "Atmosphere", "Virtual Desktop", "Kinetic Lyrics"));
         categories.put("Utils", Arrays.asList("Auto Sprint", "Item Swap", "Elytra Swap", "Fake Player", "Fast EXP", "Auto Eat", "Free Look", "Auto Respawn", "Totem Indicator", "Loot Notifier", "Auto Leave", "Shift Tap", "Fast Swap", "Item Scroller", "PvP Save", "Lock Slot", "Item Highlighter","Healing Helper", "Streamer Mode", "No Render", "Optimization", "Zoom", "Tape Mouse","Self Nametags","Armor Durability","Totem Sound"));
         categories.put("Color", Arrays.asList("Gradient Theme"));
         categories.put("Config Manager", new ArrayList<>());
@@ -116,7 +119,16 @@ public class LexoraGui extends Screen {
         if (!numSettings.containsKey("Crosshair Gap Increase")) numSettings.put("Crosshair Gap Increase", 6.0f);
 
         if (!moduleStates.containsKey("Trails")) moduleStates.put("Trails", false);
+        if (!modeSettings.containsKey("Trail Mode")) modeSettings.put("Trail Mode", "Обычный");
         if (!moduleStates.containsKey("Trail Show 1st Person")) moduleStates.put("Trail Show 1st Person", false);
+        if (!numSettings.containsKey("Trail Length")) numSettings.put("Trail Length", 25.0f);
+        if (!numSettings.containsKey("Trail Size")) numSettings.put("Trail Size", 0.55f);
+        if (!modeSettings.containsKey("Trail Shards Spawn")) modeSettings.put("Trail Shards Spawn", "Осколки");
+        if (!numSettings.containsKey("Trail Shards Length")) numSettings.put("Trail Shards Length", 3.0f);
+        if (!numSettings.containsKey("Trail Shards Density")) numSettings.put("Trail Shards Density", 6.0f);
+        if (!numSettings.containsKey("Trail Shards Alpha")) numSettings.put("Trail Shards Alpha", 0.7f);
+        if (!numSettings.containsKey("Trail Shards Tint")) numSettings.put("Trail Shards Tint", 100.0f);
+        if (!moduleStates.containsKey("Trail Shards Sparks")) moduleStates.put("Trail Shards Sparks", true);
         if (!modeSettings.containsKey("Trail Color Mode")) modeSettings.put("Trail Color Mode", "Theme");
         if (!colorSettings.containsKey("Trail Custom Color")) colorSettings.put("Trail Custom Color", new float[]{0f, 1f, 1f});
         if (!moduleStates.containsKey("Music Player")) moduleStates.put("Music Player", false);
@@ -187,6 +199,7 @@ public class LexoraGui extends Screen {
         if (!moduleStates.containsKey("Notif Icons")) moduleStates.put("Notif Icons", true);
         if (!moduleStates.containsKey("Notif Sound")) moduleStates.put("Notif Sound", true);
         if (!numSettings.containsKey("Notif Scale")) numSettings.put("Notif Scale", 1.0f);
+        if (!moduleStates.containsKey("Notif Ping")) moduleStates.put("Notif Ping", true);
         if (!modeSettings.containsKey("Notif Sound Mode")) modeSettings.put("Notif Sound Mode", "Звук 1");
 
         if (!moduleStates.containsKey("Hearth Hud")) moduleStates.put("Hearth Hud", false);
@@ -281,7 +294,24 @@ public class LexoraGui extends Screen {
         if (!moduleStates.containsKey("China Hat")) moduleStates.put("China Hat", false);
         if (!moduleStates.containsKey("Fake Player")) moduleStates.put("Fake Player", false);
         if (!moduleStates.containsKey("Item Physics")) moduleStates.put("Item Physics", false);
+        if (!numSettings.containsKey("Item Scale")) numSettings.put("Item Scale", 1.0f);
+        if (!numSettings.containsKey("Item Spin Speed")) numSettings.put("Item Spin Speed", 1.0f);
         if (!moduleStates.containsKey("Jump Circles")) moduleStates.put("Jump Circles", false);
+        if (!modeSettings.containsKey("Jump Circle Mode")) modeSettings.put("Jump Circle Mode", "Circle");
+        if (!modeSettings.containsKey("Jump Circle Color Mode")) modeSettings.put("Jump Circle Color Mode", "Theme");
+        if (!colorSettings.containsKey("Jump Circle Custom Color")) colorSettings.put("Jump Circle Custom Color", new float[]{0.2f, 1f, 0.93f});
+
+        if (!moduleStates.containsKey("Hit Bubble")) moduleStates.put("Hit Bubble", false);
+        if (!modeSettings.containsKey("Hit Bubble Mode")) modeSettings.put("Hit Bubble Mode", "Hit 1");
+        if (!numSettings.containsKey("Hit Bubble Size")) numSettings.put("Hit Bubble Size", 1.2f);
+        if (!numSettings.containsKey("Hit Bubble Speed")) numSettings.put("Hit Bubble Speed", 3.0f);
+        if (!numSettings.containsKey("Hit Bubble Lifetime")) numSettings.put("Hit Bubble Lifetime", 0.6f);
+        if (!modeSettings.containsKey("Hit Bubble Orientation")) modeSettings.put("Hit Bubble Orientation", "Billboard");
+        if (!modeSettings.containsKey("Hit Bubble Color Mode")) modeSettings.put("Hit Bubble Color Mode", "Theme");
+        if (!colorSettings.containsKey("Hit Bubble Custom Color")) colorSettings.put("Hit Bubble Custom Color", new float[]{0.6f, 0.8f, 1.0f});
+        if (!moduleStates.containsKey("Hit Bubble Only Crit")) moduleStates.put("Hit Bubble Only Crit", false);
+        if (!moduleStates.containsKey("IRC Sound")) moduleStates.put("IRC Sound", true);
+
         if (!moduleStates.containsKey("Fast EXP")) moduleStates.put("Fast EXP", false);
 
         if (!moduleStates.containsKey("Auto Eat")) moduleStates.put("Auto Eat", false);
@@ -622,6 +652,7 @@ private String t(String key) {
             case "Notif Potions": return "Увед. о Зельях";
             case "Notif Solid Bg": return "Сплошной фон";
             case "Notif Scale": return "Масштаб";
+            case "Notif Ping": return "Увед. о Пинге";
 
             case "AuraParticles": return "Аура Частицы";
             case "Aura Particles Count": return "Кол-во";
@@ -1312,6 +1343,11 @@ private String t(String key) {
                 } else if (modName.equals("Jump Circles")) {
                     sY = drawMiniSlider(context, tr, "Jump Size", 0.5f, 3.0f, sX, sY, sW, mx, my, fadeAlpha);
                     sY = drawMiniSlider(context, tr, "Jump Speed", 0.1f, 2.0f, sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniMode(context, tr, "Jump Circle Mode", sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniMode(context, tr, "Jump Circle Color Mode", sX, sY, sW, mx, my, fadeAlpha);
+                    if (modeSettings.getOrDefault("Jump Circle Color Mode", "Theme").equals("Custom")) {
+                        sY = drawColorPicker(context, tr, "Jump Circle Custom Color", sX, sY, sW, mx, my, fadeAlpha);
+                    }
                 } else if (modName.equals("Hit Color")) {
                     sY = drawMiniMode(context, tr, "Hit Color Mode", sX, sY, sW, mx, my, fadeAlpha);
                     sY = drawMiniMode(context, tr, "Hit Target", sX, sY, sW, mx, my, fadeAlpha);
@@ -1322,6 +1358,17 @@ private String t(String key) {
                     sY = drawMiniToggle(context, tr, "Wave Only Crit", t("Wave Only Crit"), sX, sY, sW, fadeAlpha);
                     sY = drawMiniSlider(context, tr, "Wave Size", 1.0f, 30.0f, sX, sY, sW, mx, my, fadeAlpha);
                     sY = drawMiniSlider(context, tr, "Wave Speed", 1.0f, 40.0f, sX, sY, sW, mx, my, fadeAlpha);
+                } else if (modName.equals("Hit Bubble")) {
+                    sY = drawMiniMode(context, tr, "Hit Bubble Mode", sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniSlider(context, tr, "Hit Bubble Size", 0.5f, 3.0f, sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniSlider(context, tr, "Hit Bubble Speed", 0.5f, 10.0f, sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniSlider(context, tr, "Hit Bubble Lifetime", 0.2f, 2.0f, sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniMode(context, tr, "Hit Bubble Orientation", sX, sY, sW, mx, my, fadeAlpha);
+                    sY = drawMiniMode(context, tr, "Hit Bubble Color Mode", sX, sY, sW, mx, my, fadeAlpha);
+                    if (modeSettings.getOrDefault("Hit Bubble Color Mode", "Theme").equals("Custom")) {
+                        sY = drawColorPicker(context, tr, "Hit Bubble Custom Color", sX, sY, sW, mx, my, fadeAlpha);
+                    }
+                    sY = drawMiniToggle(context, tr, "Hit Bubble Only Crit", "Только криты", sX, sY, sW, fadeAlpha);
                 } else if (modName.equals("Prediction")) {
                     sY = drawMiniSlider(context, tr, "Predict Ticks", 1.0f, 30.0f, sX, sY, sW, mx, my, fadeAlpha);
                 } else if (modName.equals("Block Overlay")) {
@@ -1369,6 +1416,9 @@ private String t(String key) {
                     sY = drawMiniToggle(context, tr, "Opt All Particles", "Отключить ВСЕ частицы", sX, sY, sW, fadeAlpha);
                     sY = drawMiniToggle(context, tr, "Opt Fast Lighting", "Быстрое освещение", sX, sY, sW, fadeAlpha);
                     sY = drawMiniToggle(context, tr, "Opt Fast HUD", "Убрать виньетку", sX, sY, sW, fadeAlpha);
+                } else if (modName.equals("Lexora IRC")) {
+                    sY = drawMiniToggle(context, tr, "Lexora IRC DND", "Не беспокоить", sX, sY, sW, fadeAlpha);
+                    sY = drawMiniToggle(context, tr, "IRC Sound", "Звук уведомлений", sX, sY, sW, fadeAlpha);
                 } else if (modName.equals("Gradient Theme")) {
                     sY = drawColorPicker(context, tr, "Theme Color 1", sX, sY, sW, mx, my, fadeAlpha);
                     if (moduleStates.getOrDefault(modName, false)) {
@@ -1529,6 +1579,23 @@ private String t(String key) {
                     numSettings.put(draggingSlider, (float) Math.round(val));
                 } else {
                     numSettings.put(draggingSlider, Math.round(val * 10.0f) / 10.0f);
+                }
+
+                if (percent >= 0.999f) {
+                    if (!sliderWasAtMax) {
+                        SoundUtil.playCustomSound("sliderenable", 1.0f);
+                        sliderWasAtMax = true;
+                    }
+                    sliderWasAtMin = false;
+                } else if (percent <= 0.001f) {
+                    if (!sliderWasAtMin) {
+                        SoundUtil.playCustomSound("sliderdisable", 1.0f);
+                        sliderWasAtMin = true;
+                    }
+                    sliderWasAtMax = false;
+                } else {
+                    sliderWasAtMax = false;
+                    sliderWasAtMin = false;
                 }
             }
         }
@@ -1977,6 +2044,7 @@ private String t(String key) {
                 } else {
                     moduleBinds.remove(bindingModule);
                 }
+                SoundUtil.playCustomSound("unbind", 1.0f);
             } else {
                 // Если нажали любую другую кнопку клавиатуры — сохраняем её
                 if (bindingModule.endsWith(" Action") || bindingModule.startsWith("Bind_")) {
@@ -1984,6 +2052,7 @@ private String t(String key) {
                 } else {
                     moduleBinds.put(bindingModule, keyCode);
                 }
+                SoundUtil.playCustomSound("bind", 1.0f);
             }
             bindingModule = null;
             ConfigManager.saveConfig();
@@ -2013,6 +2082,7 @@ private String t(String key) {
             } else {
                 moduleBinds.put(bindingModule, bindCode);
             }
+            SoundUtil.playCustomSound("bind", 1.0f);
             bindingModule = null;
             ConfigManager.saveConfig();
             return true; // Завершаем клик, чтобы не нажать ничего лишнего
@@ -2155,17 +2225,63 @@ private String t(String key) {
                     }
                     if (entry.getKey().startsWith("slider_click_")) {
                         draggingSlider = entry.getKey().replace("slider_click_", "");
+                        lastSliderSoundX = Float.NaN;
+                        sliderWasAtMax = false;
+                        sliderWasAtMin = false;
+                        handleDragging(mx, my);
                         isTypingConfig = false;
                         return true;
                     }
                     if (entry.getKey().startsWith("gridmode_")) {
                         modeSettings.put("Target ESP Mode", entry.getKey().replace("gridmode_", ""));
+                        SoundUtil.playCustomSound("mode", 1.0f);
                         ConfigManager.saveConfig();
                         isTypingConfig = false;
                         return true;
                     }
                     if (entry.getKey().startsWith("minimode_")) {
+                        SoundUtil.playCustomSound("mode", 1.0f);
                         String name = entry.getKey().replace("minimode_", "");
+
+                        if (name.equals("Jump Circle Mode")) {
+                            String[] arr = {"Circle", "Circle 1", "Circle 4", "Wave"};
+                            int idx = Arrays.asList(arr).indexOf(modeSettings.getOrDefault(name, "Circle"));
+                            if (idx < 0) idx = 0;
+                            String next = arr[(idx + 1) % arr.length];
+                            modeSettings.put(name, next);
+                            ClientData.modeSettings.put(name, next);
+                            ConfigManager.saveConfig();
+                        }
+                        if (name.equals("Jump Circle Color Mode")) {
+                            String current = modeSettings.getOrDefault(name, "Theme");
+                            String next = current.equals("Theme") ? "Custom" : "Theme";
+                            modeSettings.put(name, next);
+                            ClientData.modeSettings.put(name, next);
+                            ConfigManager.saveConfig();
+                        }
+                        if (name.equals("Hit Bubble Mode")) {
+                            String current = modeSettings.getOrDefault(name, "Hit 1");
+                            String next = (current.equalsIgnoreCase("Hit 1") || current.equalsIgnoreCase("hitb")) ? "Hit 2" : "Hit 1";
+                            modeSettings.put(name, next);
+                            ClientData.modeSettings.put(name, next);
+                            ConfigManager.saveConfig();
+                        }
+                        if (name.equals("Hit Bubble Orientation")) {
+                            String[] arr = {"Billboard", "Impact Angle", "Flat"};
+                            int idx = Arrays.asList(arr).indexOf(modeSettings.getOrDefault(name, "Billboard"));
+                            if (idx < 0) idx = 0;
+                            String next = arr[(idx + 1) % arr.length];
+                            modeSettings.put(name, next);
+                            ClientData.modeSettings.put(name, next);
+                            ConfigManager.saveConfig();
+                        }
+                        if (name.equals("Hit Bubble Color Mode")) {
+                            String current = modeSettings.getOrDefault(name, "Theme");
+                            String next = current.equals("Theme") ? "Custom" : "Theme";
+                            modeSettings.put(name, next);
+                            ClientData.modeSettings.put(name, next);
+                            ConfigManager.saveConfig();
+                        }
 
                         if (name.equals("Swap Mode")) {
                             String current = modeSettings.getOrDefault(name, "Двойной");
@@ -2401,6 +2517,9 @@ private String t(String key) {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            lastSliderSoundX = Float.NaN;
+            sliderWasAtMax = false;
+            sliderWasAtMin = false;
             if (draggingSlider != null || draggingColorPicker != null || draggingHuePicker != null || draggingPad != null || draggingItemSV || draggingItemHue) {
                 draggingSlider = null;
                 draggingColorPicker = null;

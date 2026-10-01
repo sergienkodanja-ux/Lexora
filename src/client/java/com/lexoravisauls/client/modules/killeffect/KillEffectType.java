@@ -10,7 +10,8 @@ public enum KillEffectType {
     SOUL_ASCENSION("Soul Ascension", new SoulAscensionEffect()),
     COSMIC_SINGULARITY("Cosmic Singularity", new CosmicSingularityEffect()),
     DIVINE_WRATH("Divine Wrath", new DivineWrathEffect()),
-    BLOOD_NOVA("Blood Nova", new BloodNovaEffect());
+    BLOOD_NOVA("Blood Nova", new BloodNovaEffect()),
+    BLOOD_SPLATTER("Blood Splatter", new BloodSplatterEffect());
 
     private final String displayName;
     private final KillEffect<?> effect;

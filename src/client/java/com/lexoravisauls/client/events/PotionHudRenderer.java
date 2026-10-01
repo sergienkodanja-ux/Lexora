@@ -3,7 +3,7 @@ package com.lexoravisauls.client.events;
 import com.lexoravisauls.client.core.ClientData;
 import com.lexoravisauls.client.gui.HudManager;
 import com.lexoravisauls.client.gui.LexoraGui;
-import com.lexoravisauls.client.gui.LexoraIcons; // Вернул импорт иконок
+import com.lexoravisauls.client.gui.LexoraIcons;
 import com.lexoravisauls.client.gui.MsdfFont;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
@@ -18,6 +18,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.client.gui.screen.ChatScreen;
 import org.joml.Matrix4f;
 
@@ -35,6 +36,7 @@ public class PotionHudRenderer {
     // --- ФИЗИКА "ЖЕЛЕ" (Spring Animation) ---
     private static float animAlpha = 0f, animScale = 0f, animW = 120f, animH = 22f;
     private static float scaleV = 0f, wV = 0f, hV = 0f;
+    private static float headerAlignAnim = 0f;
 
     // --- ПУБЛИЧНЫЕ РАЗМЕРЫ ДЛЯ ХИТБОКСА (HudManager / MixinChatScreen) ---
     public static int WIDTH = 120;
@@ -54,6 +56,10 @@ public class PotionHudRenderer {
         return current + velocity[0];
     }
 
+    public static boolean isNeoGlass() {
+        return HudThemeHelper.isNeoGlass("Potions Style");
+    }
+
     public static void render(DrawContext context, float tickDelta) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.options.hudHidden) return;
@@ -70,15 +76,23 @@ public class PotionHudRenderer {
         }
 
         boolean shouldShow = enabled && !effectsToRender.isEmpty();
+        boolean neo = isNeoGlass();
 
         float targetW = 120f;
         for (StatusEffectInstance effect : effectsToRender) {
             String name = getEffectName(effect);
             String duration = getDurationString(effect);
-            float w = 32f + width(name, 7.5f) + 20f + width(duration, 7.5f);
+            float w = 26f + width(name, 7.5f) + 16f + width(duration, 7.0f) + 14f;
             if (w > targetW) targetW = w;
         }
-        float targetH = 22f + (effectsToRender.size() * 18f);
+
+        float targetH;
+        if (neo) {
+            float botH = Math.max(20f, effectsToRender.size() * 18f + 5f);
+            targetH = 21f + botH;
+        } else {
+            targetH = 24f + (effectsToRender.size() * 18f) + 4f;
+        }
 
         animAlpha += ((shouldShow ? 1.0f : 0.0f) - animAlpha) * 0.15f;
         float baseScale = getNum("Potions Scale", 1.0f);
@@ -108,9 +122,68 @@ public class PotionHudRenderer {
 
         int alphaInt = (int) (animAlpha * 255);
 
+        if (neo) {
+            renderKimikoTwoBubble(context, mc, x, y, alphaInt, effectsToRender);
+        } else {
+            renderClassic(context, mc, x, y, alphaInt, effectsToRender);
+        }
+
+        context.getMatrices().pop();
+
+        RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+    }
+
+    private static void renderKimikoTwoBubble(DrawContext context, MinecraftClient mc, float x, float y, int alphaInt, List<StatusEffectInstance> effectsToRender) {
+        boolean blurEnabled = ClientData.moduleStates.containsKey("Potions Blur")
+                ? ClientData.moduleStates.get("Potions Blur")
+                : LexoraGui.moduleStates.getOrDefault("Potions Blur", true);
+
+        // 1. ВЕРХНИЙ ПУЗЫРЬ (Иконка + Название худа)
+        float topW = Math.max(86f, 22f + width("Potion HUD", 7.5f) + 10f);
+        topW = Math.min(WIDTH, topW);
+        float topH = 18f;
+
+        // Плавная анимация перехода слева направо
+        float screenW = mc.getWindow().getScaledWidth();
+        float targetAlign = (x + WIDTH / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+        headerAlignAnim += (targetAlign - headerAlignAnim) * 0.12f;
+        headerAlignAnim = MathHelper.clamp(headerAlignAnim, 0.0f, 1.0f);
+        float topX = x + (WIDTH - topW) * headerAlignAnim;
+
+        // 2. НИЖНИЙ ПУЗЫРЬ (Информация)
+        float botY = y + 21f;
+        float botW = WIDTH;
+        float botH = Math.max(20f, HEIGHT - 21f);
+
+        // Двухпузырьковая панель без лишних деталей
+        HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alphaInt, blurEnabled, 14f);
+
+        // Отрисовка верхнего пузыря: Иконка + Potion HUD
+        LexoraIcons.draw(context, LexoraIcons.Icon.POTION, topX + 7f, y + 5.0f, 8.5f, HudThemeHelper.getTextColor(alphaInt));
+        drawString(context, "Potion HUD", topX + 19f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alphaInt));
+
+        // Отрисовка нижнего пузыря: Чистые строки точно как в 1 виде худа
+        float currentY = botY + 4f;
+        for (StatusEffectInstance effect : effectsToRender) {
+            Sprite sprite = mc.getStatusEffectSpriteManager().getSprite(effect.getEffectType());
+            if (sprite != null) {
+                drawSprite(context, sprite, x + 6, currentY - 3, 14, 14, alphaInt);
+            }
+
+            String name = getEffectName(effect);
+            drawString(context, name, x + 26, currentY + 1, 7.5f, HudThemeHelper.getTextColor(alphaInt));
+
+            String duration = getDurationString(effect);
+            drawString(context, duration, x + WIDTH - 8 - width(duration, 7.5f), currentY + 1, 7.5f, HudThemeHelper.getSecondaryTextColor(alphaInt));
+
+            currentY += 18;
+        }
+    }
+
+    private static void renderClassic(DrawContext context, MinecraftClient mc, float x, float y, int alphaInt, List<StatusEffectInstance> effectsToRender) {
         drawPanel(context, x, y, WIDTH, HEIGHT, alphaInt);
 
-        // Вернул иконку! (замени POTION на свое название из Enum, если оно отличается)
         LexoraIcons.draw(context, LexoraIcons.Icon.POTION, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alphaInt));
         drawString(context, "Potions", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alphaInt));
 
@@ -129,23 +202,28 @@ public class PotionHudRenderer {
 
             currentY += 18;
         }
-
-        context.getMatrices().pop();
-
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
     // =========================================================================
     // УТИЛИТЫ И ОТРИСОВКА
     // =========================================================================
 
-    public static void drawPanel(DrawContext context, float x, float y, float width, float height, int alpha) {
-    boolean blurEnabled = isModuleEnabled("Potions Blur", true);
-    HudThemeHelper.drawHudPanel(context, x, y, width, height, 6f, alpha, blurEnabled);
-}
+    private static void rr(DrawContext ctx, float x, float y, float w, float h, float r, int color) {
+        if (w <= 0 || h <= 0) return;
+        RoundedRectShader.draw(ctx, x, y, w, h, r, color);
+    }
 
-public static String getEffectName(StatusEffectInstance effect) {
+    private static int a(float v) {
+        return MathHelper.clamp((int) v, 0, 255);
+    }
+
+    public static void drawPanel(DrawContext context, float x, float y, float width, float height, int alpha) {
+        boolean blurEnabled = isModuleEnabled("Potions Blur", true);
+        boolean neo = isNeoGlass();
+        HudThemeHelper.drawHudPanel(context, x, y, width, height, neo ? 7f : 6f, alpha, blurEnabled, neo);
+    }
+
+    public static String getEffectName(StatusEffectInstance effect) {
         try {
             String baseName = effect.getEffectType().value().getName().getString();
             int amp = effect.getAmplifier();

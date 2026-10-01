@@ -16,6 +16,7 @@ import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix4f;
 
 import java.util.Comparator;
@@ -28,6 +29,11 @@ public class TntHudRenderer {
     private static final Identifier FONT_JSON = Identifier.of("lexoravisauls", "msdf_data/font.json");
     private static final Identifier TNT_BLOCK_TEX = Identifier.of("minecraft", "textures/block/tnt_side.png");
     private static MsdfFont msdfFont = null;
+    private static float headerAlignAnim = 0f;
+
+    public static boolean isNeoGlass() {
+        return HudThemeHelper.isNeoGlass("TNT Detect Style");
+    }
 
     private static float animAlpha = 0f, animScale = 0f, animW = 115f, animH = 42f;
     private static float scaleV = 0f, wV = 0f, hV = 0f;
@@ -82,7 +88,8 @@ public class TntHudRenderer {
         }
 
         float targetW = 115f;
-        float targetH = 42f;
+        boolean neo = isNeoGlass();
+        float targetH = neo ? (21f + 22f) : 42f;
 
         animAlpha += ((shouldShow ? 1.0f : 0.0f) - animAlpha) * 0.15f;
         float baseScale = getNum("TNT Detect Scale", 1.0f);
@@ -113,14 +120,6 @@ public class TntHudRenderer {
         int alphaInt = (int) (animAlpha * 255);
 
         float pulse = (float) (Math.sin(System.currentTimeMillis() * 0.007) * 0.5 + 0.5);
-        drawRedGlow(context, x, y, WIDTH, HEIGHT, alphaInt, pulse);
-
-        drawPanel(context, x, y, WIDTH, HEIGHT, alphaInt);
-
-        drawSprite(context, TNT_BLOCK_TEX, x + 6, y + 5.5f, 13, 13, alphaInt);
-
-        drawString(context, "TNT", x + 23, y + 7.5f, 8.0f, HudThemeHelper.getTextColor(alphaInt));
-
         String timerText = String.format(Locale.US, "%.2fs", fuseSeconds);
         int timerColor;
 
@@ -132,8 +131,44 @@ public class TntHudRenderer {
             timerColor = (alphaInt << 24) | 0x55FF55;
         }
 
-        drawString(context, "Detonation:", x + 8, y + 24f, 7.0f, HudThemeHelper.getSecondaryTextColor(alphaInt));
-        drawString(context, timerText, x + WIDTH - 8 - width(timerText, 8.0f), y + 23.5f, 8.0f, timerColor);
+        if (neo) {
+            boolean blurEnabled = ClientData.moduleStates.containsKey("TNT Detect Blur")
+                    ? ClientData.moduleStates.get("TNT Detect Blur")
+                    : LexoraGui.moduleStates.getOrDefault("TNT Detect Blur", true);
+
+            // 1. ВЕРХНИЙ ПУЗЫРЬ (Иконка + Название худа)
+            float topW = 86f;
+            float topH = 18f;
+
+            float screenW = mc.getWindow().getScaledWidth();
+            float targetAlign = (x + WIDTH / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+            headerAlignAnim += (targetAlign - headerAlignAnim) * 0.12f;
+            headerAlignAnim = MathHelper.clamp(headerAlignAnim, 0.0f, 1.0f);
+            float topX = x + (WIDTH - topW) * headerAlignAnim;
+
+            // 2. НИЖНИЙ ПУЗЫРЬ
+            float botY = y + 21f;
+            float botW = WIDTH;
+            float botH = 22f;
+
+            drawRedGlow(context, x, botY, botW, botH, alphaInt, pulse);
+            HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alphaInt, blurEnabled, 14f);
+
+            drawSprite(context, TNT_BLOCK_TEX, topX + 6f, y + 3.5f, 11, 11, alphaInt);
+            drawString(context, "TNT Detect", topX + 21f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alphaInt));
+
+            drawString(context, "Detonation:", x + 8, botY + 7.5f, 7.0f, HudThemeHelper.getSecondaryTextColor(alphaInt));
+            drawString(context, timerText, x + WIDTH - 8 - width(timerText, 8.0f), botY + 7.0f, 8.0f, timerColor);
+        } else {
+            drawRedGlow(context, x, y, WIDTH, HEIGHT, alphaInt, pulse);
+            drawPanel(context, x, y, WIDTH, HEIGHT, alphaInt);
+
+            drawSprite(context, TNT_BLOCK_TEX, x + 6, y + 5.5f, 13, 13, alphaInt);
+            drawString(context, "TNT", x + 23, y + 7.5f, 8.0f, HudThemeHelper.getTextColor(alphaInt));
+
+            drawString(context, "Detonation:", x + 8, y + 24f, 7.0f, HudThemeHelper.getSecondaryTextColor(alphaInt));
+            drawString(context, timerText, x + WIDTH - 8 - width(timerText, 8.0f), y + 23.5f, 8.0f, timerColor);
+        }
 
         context.getMatrices().pop();
 

@@ -8,12 +8,19 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
 import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
 import net.minecraft.text.Text;
+import net.minecraft.text.Style;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Mixin(ClientPlayNetworkHandler.class)
 public class MixinClientPlayNetworkHandler {
@@ -63,6 +70,13 @@ public class MixinClientPlayNetworkHandler {
 
             // Проверяем, что это Живая Сущность (игрок/моб) и она в радиусе 16 блоков
             if (entity instanceof net.minecraft.entity.LivingEntity livingEntity && entity.distanceTo(mc.player) <= 16.0f) {
+                // Защита от дублирующихся пакетов от сервера: ровно 1 уведомление на 1 сбитие тотема
+                long now = System.currentTimeMillis();
+                Long lastPop = lastTotemPopTimes.get(entity.getId());
+                if (lastPop != null && (now - lastPop) < 1200L) {
+                    return;
+                }
+                lastTotemPopTimes.put(entity.getId(), now);
 
                 // Получаем предметы именно ТОЙ сущности, у которой сработал тотем
                 net.minecraft.item.ItemStack stack = livingEntity.getMainHandStack();
@@ -70,22 +84,53 @@ public class MixinClientPlayNetworkHandler {
                     stack = livingEntity.getOffHandStack();
                 }
 
-                // Парсим данные
-                String itemName = stack.getName().getString().toLowerCase().contains("талисман") ? "Талисман" : "Тотем";
+                // Извлекаем название тотема/талисмана с сохранением форматирования, градиентов и символов (иероглифов)
+                String formattedItemName;
+                if (!stack.isEmpty()) {
+                    formattedItemName = formatTextWithColors(stack.getName());
+                } else {
+                    formattedItemName = "Тотем бессмертия";
+                }
+
                 boolean isEnchanted = stack.hasGlint();
                 String enchantText = isEnchanted ? "Да" : "Нет";
                 String playerName = entity.getDisplayName().getString(); // Имя того, кто потерял тотем
 
-                // Отправляем в Dynamic Island (Тип WARNING даст желтую точку)
+                // Отправляем в Dynamic Island / Notif (Тип WARNING даст акцентную точку)
                 // И мы передаем stack, чтобы рисовалась миниатюра предмета!
                 com.lexoravisauls.client.utils.NotifManager.showWithItem(
-                        "Сбит " + itemName,
+                        "Сбит " + formattedItemName,
                         playerName + " (Зачарован: " + enchantText + ")",
                         com.lexoravisauls.client.utils.NotifManager.NotifType.WARNING,
                         stack
                 );
             }
         }
+    }
+
+    @Unique
+    private static final Map<Integer, Long> lastTotemPopTimes = new ConcurrentHashMap<>();
+
+    @Unique
+    private static String formatTextWithColors(Text text) {
+        if (text == null) return "Тотем";
+        StringBuilder sb = new StringBuilder();
+        text.visit((style, str) -> {
+            if (style != null && style.getColor() != null) {
+                int rgb = style.getColor().getRgb();
+                sb.append(String.format(Locale.ROOT, "§x§%x§%x§%x§%x§%x§%x",
+                        (rgb >> 20) & 0xF, (rgb >> 16) & 0xF,
+                        (rgb >> 12) & 0xF, (rgb >> 8) & 0xF,
+                        (rgb >> 4) & 0xF, rgb & 0xF
+                ));
+            }
+            if (style != null && style.isBold()) sb.append("§l");
+            if (style != null && style.isItalic()) sb.append("§o");
+            sb.append(str);
+            return Optional.empty();
+        }, Style.EMPTY);
+        String res = sb.toString();
+        return res.isEmpty() ? text.getString() : res;
     }
 
     // ⚡ ИНЖЕКТ 3: ПЕРЕХВАТ ПАКЕТОВ ОБНОВЛЕНИЯ СЛОТОВ И ИНВЕНТАРЯ (HW Helper серверные бинды)

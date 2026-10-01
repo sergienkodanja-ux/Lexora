@@ -34,16 +34,20 @@ import java.util.Locale;
 public class TargetHudRenderer {
 
     // ─── Пропорции ────────────────────────────────────────────────────────────
-    public static final int WIDTH  = 180;
-    public static final int HEIGHT = 46;
+    public static final int WIDTH_CLASSIC  = 180;
+    public static final int HEIGHT_CLASSIC = 46;
+    public static final int WIDTH_NEO      = 180;
+    public static final int HEIGHT_NEO     = 67;
+    public static int WIDTH  = WIDTH_CLASSIC;
+    public static int HEIGHT = HEIGHT_CLASSIC;
 
-    // Геометрия лица
+    // Геометрия лица (Classic)
     private static final float FACE_PAD  = 6f;
-    private static final float FACE_SIZE = HEIGHT - (FACE_PAD * 2); // 34px
+    private static final float FACE_SIZE = HEIGHT_CLASSIC - (FACE_PAD * 2); // 34px
 
-    // Правая колонка (текст и ХП)
+    // Правая колонка (текст и ХП Classic)
     private static final float RIGHT_X  = FACE_PAD + FACE_SIZE + 8f;
-    private static final float RIGHT_W  = WIDTH - RIGHT_X - 6f;
+    private static final float RIGHT_W  = WIDTH_CLASSIC - RIGHT_X - 6f;
 
     // Панель используемого предмета
     private static final int   USING_SIZE  = 24;
@@ -186,6 +190,37 @@ public class TargetHudRenderer {
         }
     }
 
+    // ─── Neo-Glass Состояния ──────────────────────────────────────────────────
+    private static float lagHealth       = -1f;
+    private static float prevDisplayHp   = -1f;
+    private static long  lastHpDropMs    = 0L;
+    private static float headerAlignAnim = 0f;
+
+    public static boolean isNeoGlass() {
+        return HudThemeHelper.isNeoGlass("Target HUD Style");
+    }
+
+    private static int countTotems(LivingEntity entity) {
+        if (entity == null) return 0;
+        int count = 0;
+        if (entity.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING)) count++;
+        if (entity.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) count++;
+        if (entity instanceof net.minecraft.entity.player.PlayerEntity player) {
+            for (ItemStack s : player.getInventory().main) {
+                if (s.isOf(Items.TOTEM_OF_UNDYING)) count += s.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static void drawDiamond(DrawContext ctx, float cx, float cy, float size, int color) {
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(cx, cy, 0f);
+        ctx.getMatrices().multiply(new Quaternionf().rotateZ((float) (Math.PI / 4.0)));
+        rr(ctx, -size / 2f, -size / 2f, size, size, 1f, color);
+        ctx.getMatrices().pop();
+    }
+
     private TargetHudRenderer() {}
 
     // =========================================================================
@@ -235,6 +270,8 @@ public class TargetHudRenderer {
             smoothedHurt = 0f;
             animScale = 0f;
             lastSeenMs = 0L;
+            lagHealth = -1f;
+            prevDisplayHp = -1f;
             return;
         }
 
@@ -261,6 +298,25 @@ public class TargetHudRenderer {
         } else {
             float factor = targetHp < smoothedHealth ? 0.15f : 0.07f;
             smoothedHealth = MathHelper.lerp(factor, smoothedHealth, targetHp);
+        }
+
+        // Отложенный урон (Ghost Lag Damage)
+        if (lagHealth < 0f) {
+            lagHealth = targetHp;
+            prevDisplayHp = targetHp;
+        } else {
+            if (targetHp < prevDisplayHp - 0.05f) {
+                lastHpDropMs = System.currentTimeMillis();
+                prevDisplayHp = targetHp;
+            } else if (targetHp > prevDisplayHp) {
+                prevDisplayHp = targetHp;
+                lagHealth = targetHp;
+            }
+            if (targetHp >= lagHealth) {
+                lagHealth = targetHp;
+            } else if (System.currentTimeMillis() - lastHpDropMs > 180L) {
+                lagHealth = MathHelper.lerp(0.08f, lagHealth, targetHp);
+            }
         }
 
         float targetFraction = MathHelper.clamp(smoothedHealth / maxHp, 0f, 1f);
@@ -309,6 +365,10 @@ public class TargetHudRenderer {
             hasAlpha = true;
         }
 
+        boolean neo = isNeoGlass();
+        WIDTH = neo ? WIDTH_NEO : WIDTH_CLASSIC;
+        HEIGHT = neo ? HEIGHT_NEO : HEIGHT_CLASSIC;
+
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableDepthTest();
@@ -327,15 +387,6 @@ public class TargetHudRenderer {
         ms.scale(finalScale, finalScale, 1f);
         ms.translate(-pivotX, -pivotY, 0f);
 
-        // ── Отрисовка ────────────────────────────────────────────────────────
-        drawPanel(context, baseX, baseY, alpha);
-
-        if (usingItemAnim > 0.02f && !lastUsingItem.equals(Items.AIR)) {
-            drawUsingItem(context, ms, baseX, baseY, alpha, display);
-        }
-        float fx = baseX + FACE_PAD;
-        float fy = baseY + FACE_PAD;
-
         boolean damageTintOn = LexoraGui.moduleStates.getOrDefault("Damage Tint", true);
         float rawHurt = (damageTintOn && display.hurtTime > 0) ? 1f : 0f;
         if (rawHurt > smoothedHurt) {
@@ -344,26 +395,97 @@ public class TargetHudRenderer {
             smoothedHurt = MathHelper.lerp(0.12f, smoothedHurt, 0f);
         }
 
+        if (neo) {
+            renderNeoGlass(context, ms, baseX, baseY, alpha, display, name, smoothedHealth, targetHp,
+                    maxHp, targetAbs, smoothedDistance, smoothedHurt, faceTex, hasAlpha, finalScale);
+        } else {
+            // ── Отрисовка Classic ────────────────────────────────────────────────
+            drawPanel(context, baseX, baseY, alpha);
+
+            if (usingItemAnim > 0.02f && !lastUsingItem.equals(Items.AIR)) {
+                drawUsingItem(context, ms, baseX, baseY, alpha, display);
+            }
+            float fx = baseX + FACE_PAD;
+            float fy = baseY + FACE_PAD;
+
+            drawFaceSlot(context, faceTex, fx, fy, alpha, hasAlpha, smoothedHurt);
+
+            updateParticles(display, fx + 2f, fy + 2f, FACE_SIZE - 4f);
+            drawParticles(context, alpha);
+
+            // Имя + расстояние
+            drawInfo(context, baseX, baseY, alpha, name, smoothedHealth, targetAbs, smoothedDistance);
+
+            // Кольцо HP/поглощения/брони
+            float ringCx = baseX + WIDTH - RING_OUTER - 8f;
+            float ringCy = baseY + HEIGHT / 2f;
+            drawRingBars(context, ringCx, ringCy, alpha, healthAnim, absAnim, armorAnim, finalScale);
+
+            // Остров экипировки + брони снизу
+            float islandScale = animScale * animScale;
+            drawEquipmentIsland(context, ms, baseX, baseY, alpha, display, islandScale);
+        }
+
+        context.draw();
+        ms.pop();
+        RenderSystem.enableDepthTest();
+    }
+
+    private static void renderNeoGlass(DrawContext context, MatrixStack ms, int baseX, int baseY, int alpha,
+                                       LivingEntity display, String name, float smoothedHealth, float targetHp,
+                                       float maxHp, float targetAbs, float smoothedDistance,
+                                       float smoothedHurt, Identifier faceTex, boolean hasAlpha, float finalScale) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        boolean blurEnabled = ClientData.moduleStates.containsKey("Target HUD Blur")
+                ? ClientData.moduleStates.get("Target HUD Blur")
+                : LexoraGui.moduleStates.getOrDefault("Target HUD Blur", true);
+
+        // 1. ВЕРХНИЙ ПУЗЫРЬ (Иконка + Название худа)
+        float topW = 86f;
+        float topH = 18f;
+
+        // Плавная анимация перехода слева направо
+        float screenW = mc.getWindow().getScaledWidth();
+        float targetAlign = (baseX + WIDTH / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+        headerAlignAnim += (targetAlign - headerAlignAnim) * 0.12f;
+        headerAlignAnim = MathHelper.clamp(headerAlignAnim, 0.0f, 1.0f);
+        float topX = baseX + (WIDTH - topW) * headerAlignAnim;
+
+        // 2. НИЖНЯЯ КАРТОЧКА (Основной худ)
+        float botY = baseY + 21f;
+        float botW = WIDTH;
+        float botH = HEIGHT_CLASSIC;
+
+        // Жидкое стекло с метаболлом
+        HudThemeHelper.drawTwoBubblePanel(context, topX, baseY, topW, topH, baseX, botY, botW, botH, 6.5f, alpha, blurEnabled, 14f);
+
+        // --- ВЕРХНИЙ ПУЗЫРЬ: Иконка меча и название худа ---
+        str(context, "⚔ Target HUD", topX + 8f, baseY + 5.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+        // --- НИЖНЯЯ КАРТОЧКА: Чистый классический худ внутри стекла без кибер-мусора ---
+        if (usingItemAnim > 0.02f && !lastUsingItem.equals(Items.AIR)) {
+            drawUsingItem(context, ms, baseX, (int) botY, alpha, display);
+        }
+        float fx = baseX + FACE_PAD;
+        float fy = botY + FACE_PAD;
+
         drawFaceSlot(context, faceTex, fx, fy, alpha, hasAlpha, smoothedHurt);
 
         updateParticles(display, fx + 2f, fy + 2f, FACE_SIZE - 4f);
         drawParticles(context, alpha);
 
         // Имя + расстояние
-        drawInfo(context, baseX, baseY, alpha, name, smoothedHealth, targetAbs, smoothedDistance);
+        drawInfo(context, baseX, (int) botY, alpha, name, smoothedHealth, targetAbs, smoothedDistance);
 
         // Кольцо HP/поглощения/брони
         float ringCx = baseX + WIDTH - RING_OUTER - 8f;
-        float ringCy = baseY + HEIGHT / 2f;
+        float ringCy = botY + HEIGHT_CLASSIC / 2f;
         drawRingBars(context, ringCx, ringCy, alpha, healthAnim, absAnim, armorAnim, finalScale);
 
         // Остров экипировки + брони снизу
         float islandScale = animScale * animScale;
-        drawEquipmentIsland(context, ms, baseX, baseY, alpha, display, islandScale);
-
-        context.draw();
-        ms.pop();
-        RenderSystem.enableDepthTest();
+        drawEquipmentIsland(context, ms, baseX, (int) botY, alpha, display, islandScale);
     }
 
     // =========================================================================
@@ -421,7 +543,7 @@ public class TargetHudRenderer {
     private static void drawInfo(DrawContext ctx, int x, int y, int alpha, String name,
                                  float hp, float abs, float dist) {
         float textX  = x + RIGHT_X;
-        float availW = WIDTH - RIGHT_X - RING_OUTER * 2f - 14f;
+        float availW = WIDTH_CLASSIC - RIGHT_X - RING_OUTER * 2f - 14f;
 
         String dispName = clip(name, availW, FONT_NAME);
         str(ctx, dispName, textX, y + 9f, FONT_NAME, HudThemeHelper.getTextColor(alpha));
@@ -514,8 +636,8 @@ public class TargetHudRenderer {
         float gap     = 2f;
         float islandW = pad * 2f + items.size() * iconS + (items.size() - 1) * gap;
         float islandH = iconS + pad * 2f;
-        float islandX = baseX + (WIDTH - islandW) / 2f;
-        float islandY = baseY + HEIGHT + EQUIP_ISLAND_GAP;
+        float islandX = baseX + (WIDTH_CLASSIC - islandW) / 2f;
+        float islandY = baseY + HEIGHT_CLASSIC + EQUIP_ISLAND_GAP;
 
         float pivIslandX = islandX + islandW / 2f;
         float pivIslandY = islandY + islandH / 2f;

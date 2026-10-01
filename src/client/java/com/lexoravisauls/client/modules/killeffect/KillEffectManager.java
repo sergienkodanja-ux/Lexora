@@ -53,6 +53,18 @@ public final class KillEffectManager {
         KillEffectHealthWatcher.register();
         KillEffectDisappearWatcher.register();
         KillEffectTestCommand.register();
+
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.world == null || client.player == null) {
+                ACTIVE.clear();
+                return;
+            }
+            for (ActiveEffect<?> active : ACTIVE) {
+                try {
+                    active.tick();
+                } catch (Throwable ignored) {}
+            }
+        });
     }
 
     public static void trigger(LivingEntity victim, DamageSource source) {
@@ -170,6 +182,10 @@ public final class KillEffectManager {
             this.durationTicks = durationTicks;
             this.startAge = startAge;
             this.victimId = victimId;
+        }
+
+        void tick() {
+            effect.tick(state);
         }
 
         void render(MatrixStack matrices, Camera camera, VertexConsumerProvider consumers, Vec3d camPos,

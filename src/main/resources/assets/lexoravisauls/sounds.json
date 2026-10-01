@@ -73,5 +73,15 @@
   "zxc": { "category": "master", "sounds": [ "lexoravisauls:zxc" ] },
   "zxcghoul": { "category": "master", "sounds": [ "lexoravisauls:zxcghoul" ] },
   "fluger": { "category": "master", "sounds": [ "lexoravisauls:fluger" ] },
-  "hello": { "category": "master", "sounds": [ "lexoravisauls:hellovs" ] }
+  "hello": { "category": "master", "sounds": [ "lexoravisauls:hellovs" ] },
+  "playerping": { "category": "master", "sounds": [ "lexoravisauls:playerping" ] },
+  "bind": { "category": "master", "sounds": [ "lexoravisauls:bind" ] },
+  "unbind": { "category": "master", "sounds": [ "lexoravisauls:unbind" ] },
+  "slider": { "category": "master", "sounds": [ "lexoravisauls:slider" ] },
+  "sliderenable": { "category": "master", "sounds": [ "lexoravisauls:sliderenable" ] },
+  "sliderdisable": { "category": "master", "sounds": [ "lexoravisauls:sliderdisable" ] },
+  "mode": { "category": "master", "sounds": [ "lexoravisauls:mode" ] },
+  "irc": { "category": "master", "sounds": [ "lexoravisauls:irc" ] },
+  "guicolorselect": { "category": "master", "sounds": [ "lexoravisauls:guicolorselect" ] },
+  "guicolorclose": { "category": "master", "sounds": [ "lexoravisauls:guicolorclose" ] }
 }

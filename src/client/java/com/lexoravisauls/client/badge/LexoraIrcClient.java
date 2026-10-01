@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.lexoravisauls.client.core.ClientData;
 import com.lexoravisauls.client.gui.LexoraGui;
 import com.lexoravisauls.client.utils.NotifManager;
+import com.lexoravisauls.client.utils.SoundUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.MinecraftClient;
@@ -231,9 +232,11 @@ public final class LexoraIrcClient {
                                 msgs.add(new IrcMessage(name, actualText, false));
                                 if (msgs.size() > 100) msgs.remove(0);
 
-                                // DND-режим
+                                // DND-режим и переключатель звука IRC
                                 boolean isDnd = ClientData.moduleStates.getOrDefault("Lexora IRC DND", false)
                                         || LexoraGui.moduleStates.getOrDefault("Lexora IRC DND", false);
+                                boolean soundEnabled = ClientData.moduleStates.getOrDefault("IRC Sound",
+                                        LexoraGui.moduleStates.getOrDefault("IRC Sound", true));
 
                                 if (!currentChannel.equalsIgnoreCase(targetChannel)) {
                                     UNREAD_COUNTS.put(targetChannel,
@@ -242,15 +245,15 @@ public final class LexoraIrcClient {
                                     if (!isDnd) {
                                         if (targetChannel.equals("Global") && actualText.contains("@" + myName)) {
                                             NotifManager.show("IRC Чат", "Вам ответил " + name, NotifManager.NotifType.SUCCESS);
-                                            client.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0f, 1.2f);
+                                            if (soundEnabled) SoundUtil.playCustomSound("irc", 1.0f);
                                         } else if (!targetChannel.equals("Global")) {
                                             NotifManager.show("Личное сообщение", "Новое ЛС от " + name, NotifManager.NotifType.SUCCESS);
-                                            client.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0f, 1.2f);
+                                            if (soundEnabled) SoundUtil.playCustomSound("irc", 1.0f);
                                         }
                                     }
                                 } else if (!isDnd && actualText.contains("@" + myName)) {
                                     NotifManager.show("IRC Чат", "Вам ответил " + name, NotifManager.NotifType.SUCCESS);
-                                    client.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0f, 1.2f);
+                                    if (soundEnabled) SoundUtil.playCustomSound("irc", 1.0f);
                                 }
                             }
                         });

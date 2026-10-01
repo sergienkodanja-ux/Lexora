@@ -209,5 +209,52 @@ public class NotifManager {
             }
             alertedPotions.retainAll(activeEffects);
         }
+
+        // Пинг -> статус WARNING (Желтая точка) + специальный звук playerping
+        boolean pingAlertEnabled = LexoraGui.moduleStates.getOrDefault("Notif Ping", ClientData.moduleStates.getOrDefault("Notif Ping", true));
+        if (pingAlertEnabled && mc.getNetworkHandler() != null && mc.player != null) {
+            var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+            if (entry != null) {
+                int ping = entry.getLatency();
+                checkPingSpike(ping);
+            }
+        }
+    }
+
+    private static int lastSampledPing = -1;
+    private static long lastPingSampleTime = 0L;
+    private static long lastPingAlertTime = 0L;
+
+    private static void checkPingSpike(int currentPing) {
+        if (currentPing <= 0) return;
+        long now = System.currentTimeMillis();
+        if (lastPingSampleTime == 0L || lastSampledPing < 0) {
+            lastSampledPing = currentPing;
+            lastPingSampleTime = now;
+            return;
+        }
+
+        // Замеряем динамику каждые 1.5 секунды
+        if (now - lastPingSampleTime >= 1500L) {
+            int delta = currentPing - lastSampledPing;
+            // Если пинг стремительно подскочил (+40 ms или больше) и он выше 110 ms, либо пинг подскочил до >220 ms
+            if ((delta >= 40 && currentPing >= 110) || (currentPing >= 220 && delta >= 25)) {
+                // Кулдаун между звуковыми алертами 12 секунд
+                if (now - lastPingAlertTime > 12_000L) {
+                    showPingAlert("Высокий пинг!", currentPing + " ms");
+                    lastPingAlertTime = now;
+                }
+            }
+            lastSampledPing = currentPing;
+            lastPingSampleTime = now;
+        }
+    }
+
+    public static void showPingAlert(String title, String content) {
+        notifs.add(new Notif(title, content, NotifType.WARNING, null));
+        // Играем именно звук playerping из папки звуков пользователя!
+        try {
+            SoundUtil.playCustomSound("playerping", 1.0f);
+        } catch (Exception ignored) {}
     }
 }

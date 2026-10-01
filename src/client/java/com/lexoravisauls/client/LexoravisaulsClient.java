@@ -233,6 +233,7 @@ public class LexoravisaulsClient implements ClientModInitializer {
 
             com.lexoravisauls.client.modules.weather.WeatherFX.render(context.matrixStack(), context.camera(), context.projectionMatrix(), tickDelta);
             HitWave.render(context.matrixStack(), context.camera());
+            HitBubble.render(context.matrixStack(), context.camera(), tickDelta);
             TargetESPRenderer.render(context.matrixStack(), context.camera(), tickDelta);
             JumpCircleRenderer.render(context.matrixStack(), context.camera(), tickDelta);
             PredictionRenderer.render(context.matrixStack(), context.camera(), tickDelta);

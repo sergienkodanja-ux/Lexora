@@ -1,5 +1,6 @@
 package com.lexoravisauls.client.mixin;
 
+import com.lexoravisauls.client.modules.HitBubble;
 import com.lexoravisauls.client.modules.HitWave;
 import com.lexoravisauls.client.modules.ShiftTap;
 import com.lexoravisauls.client.modules.PvPSave;
@@ -27,6 +28,7 @@ public class MixinClientPlayerInteractionManager {
 
         AttackManager.registerHit(target, isCrit);
         HitWave.addWave(target, isCrit);
+        HitBubble.onHit(target, isCrit);
         ShiftTap.onHit(isCrit);
     }
 }

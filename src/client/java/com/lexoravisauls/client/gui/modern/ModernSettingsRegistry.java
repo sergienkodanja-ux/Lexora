@@ -70,7 +70,7 @@ public class ModernSettingsRegistry {
         ));
 
         SETTINGS.put("Kill Effect", List.of(
-                mode("Kill Effect Mode", "Режим", "Soul Ascension", "Cosmic Singularity", "Divine Wrath", "Blood Nova"),
+                mode("Kill Effect Mode", "Режим", "Soul Ascension", "Cosmic Singularity", "Divine Wrath", "Blood Nova", "Blood Splatter"),
                 toggle("Trigger On Any Death", "Эффект на любую смерть"),
                 slider("Ascension Duration", "Длительность (сек)", 1.0f, 6.0f).visibleIf(() ->
                         ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Soul Ascension")),
@@ -91,7 +91,17 @@ public class ModernSettingsRegistry {
                 slider("Nova Spikes", "Кол-во шипов", 6.0f, 20.0f).visibleIf(() ->
                         ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Nova")),
                 slider("Nova Radius", "Радиус разрыва", 1.0f, 4.0f).visibleIf(() ->
-                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Nova"))
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Nova")),
+                color("Blood Splatter Color", "Цвет крови").visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Splatter")),
+                slider("Blood Splatter Amount", "Количество", 10.0f, 250.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Splatter")),
+                slider("Blood Splatter Power", "Сила разлёта", 0.3f, 2.5f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Splatter")),
+                slider("Blood Splatter Size", "Размер", 0.3f, 3.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Splatter")),
+                slider("Blood Splatter Time", "Время луж (сек)", 1.0f, 30.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Kill Effect Mode", "Soul Ascension").equals("Blood Splatter"))
         ));
 
         SETTINGS.put("Tape Mouse", List.of(
@@ -286,10 +296,30 @@ public class ModernSettingsRegistry {
                         ClientData.modeSettings.getOrDefault("Hand Color Mode", "Theme").equals("Custom"))
         ));
 
+        SETTINGS.put("Item Physics", List.of(
+                slider("Item Scale", "Размер", 0.5f, 2.5f),
+                slider("Item Spin Speed", "Скорость вращения", 0.5f, 3.0f)
+        ));
+
         SETTINGS.put("Trails", List.of(
+                mode("Trail Mode", "Режим", "Обычный", "Осколки"),
                 toggle("Trail Show 1st Person", "Вид от 1-го лица"),
                 slider("Trail Length", "Длина", 10.0f, 100.0f),
-                mode("Trail Color Mode", "Источник цвета", "Theme", "Custom"),
+                slider("Trail Size", "Размер", 0.2f, 1.5f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Обычный")),
+                mode("Trail Shards Spawn", "Что спавнить", "Осколки", "Линии", "Оба").visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                slider("Trail Shards Length", "Длина осколков", 1.0f, 8.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                slider("Trail Shards Density", "Плотность", 1.0f, 10.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                slider("Trail Shards Alpha", "Прозрачность", 0.1f, 1.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                slider("Trail Shards Tint", "Подкрашивание", 0.0f, 100.0f).visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                toggle("Trail Shards Sparks", "Спарки").visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Trail Mode", "Обычный").equals("Осколки")),
+                mode("Trail Color Mode", "Режим цвета", "Theme", "Rainbow", "Custom"),
                 color("Trail Custom Color", "Свой цвет").visibleIf(() ->
                         ClientData.modeSettings.getOrDefault("Trail Color Mode", "Theme").equals("Custom"))
         ));
@@ -454,10 +484,22 @@ public class ModernSettingsRegistry {
         SETTINGS.put("Jump Circles", List.of(
                 slider("Jump Size", "Размер", 0.2f, 4.0f),
                 slider("Jump Speed", "Скорость", 0.1f, 3.0f),
-                mode("Jump Circle Mode", "Тип эффекта", "Circle", "Wave"),
+                mode("Jump Circle Mode", "Тип эффекта", "Circle", "Circle 1", "Circle 4", "Wave"),
                 mode("Jump Circle Color Mode", "Источник цвета", "Theme", "Custom"),
                 color("Jump Circle Custom Color", "Свой цвет").visibleIf(() ->
                         ClientData.modeSettings.getOrDefault("Jump Circle Color Mode", "Theme").equals("Custom"))
+        ));
+
+        SETTINGS.put("Hit Bubble", List.of(
+                mode("Hit Bubble Mode", "Текстура", "Hit 1", "Hit 2"),
+                slider("Hit Bubble Size", "Размер", 0.5f, 3.0f),
+                slider("Hit Bubble Speed", "Скорость вращения", 0.5f, 10.0f),
+                slider("Hit Bubble Lifetime", "Длительность (сек)", 0.2f, 2.0f),
+                mode("Hit Bubble Orientation", "Ориентация", "Billboard", "Impact Angle", "Flat"),
+                mode("Hit Bubble Color Mode", "Источник цвета", "Theme", "Custom"),
+                color("Hit Bubble Custom Color", "Свой цвет").visibleIf(() ->
+                        ClientData.modeSettings.getOrDefault("Hit Bubble Color Mode", "Theme").equals("Custom")),
+                toggle("Hit Bubble Only Crit", "Только криты")
         ));
 
         SETTINGS.put("Item Swap", List.of(
@@ -577,11 +619,13 @@ public class ModernSettingsRegistry {
         ));
 
         SETTINGS.put("Target HUD", List.of(
+                mode("Target HUD Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Target HUD Blur", "Размытие фона (Blur)"),
                 slider("Target HUD Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("TNT Detect", List.of(
+                mode("TNT Detect Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("TNT Detect Blur", "Размытие фона (Blur)"),
                 slider("TNT Detect Scale", "Масштаб", 0.5f, 2.0f)
         ));
@@ -592,33 +636,39 @@ public class ModernSettingsRegistry {
         ));
 
         SETTINGS.put("Keybinds", List.of(
+                mode("Keybinds Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Keybinds Blur", "Размытие фона (Blur)"),
                 slider("Keybinds Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("Armor Status", List.of(
+                mode("Armor Status Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Armor Status Blur", "Размытие фона (Blur)"),
                 slider("Armor Status Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("Inventory HUD", List.of(
+                mode("Inventory HUD Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Inventory HUD Blur", "Размытие фона (Blur)"),
                 slider("Inventory HUD Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("Cooldowns", List.of(
+                mode("Cooldowns Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Cooldowns Blur", "Размытие фона (Blur)"),
                 slider("Cooldowns Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("Potions", List.of(
+                mode("Potions Style", "Стиль", "Classic", "Neo-Glass"),
                 toggle("Potions Blur", "Размытие фона (Blur)"),
                 slider("Potions Scale", "Масштаб", 0.5f, 2.0f)
         ));
 
         SETTINGS.put("Notifications", List.of(
                 toggle("Notifications Blur", "Размытие фона (Blur)"),
-                slider("Notifications Scale", "Масштаб", 0.5f, 2.0f)
+                slider("Notifications Scale", "Масштаб", 0.5f, 2.0f),
+                toggle("Notif Ping", "Уведомление о высоком пинге")
         ));
 
         SETTINGS.put("Fast Swap", List.of(
@@ -709,7 +759,8 @@ public class ModernSettingsRegistry {
         ));
 
         SETTINGS.put("Lexora IRC", List.of(
-                toggle("Lexora IRC DND", "Не беспокоить")
+                toggle("Lexora IRC DND", "Не беспокоить"),
+                toggle("IRC Sound", "Звук уведомлений")
         ));
 
         SETTINGS.put("Emotes", List.of(

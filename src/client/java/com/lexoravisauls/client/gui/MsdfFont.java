@@ -31,6 +31,90 @@ public class MsdfFont {
     private final Map<Integer, GlyphData> glyphs = new HashMap<>();
     private FontData fontData;
 
+    public static final MsdfFont ICONS_FA = new MsdfFont(
+            Identifier.of("lexoravisauls", "msdf_data/icons_fa.png"),
+            Identifier.of("lexoravisauls", "msdf_data/icons_fa.json")
+    );
+
+    public static MsdfFont getMinecraftSymbolsFont() {
+        return ICONS_FA;
+    }
+
+    public float getAdvance(int code) {
+        if (fontData == null) loadFont(jsonId);
+        if (fontData == null) return 0.5f;
+        GlyphData g = glyphs.get(code);
+        return g != null ? g.advance : 0.5f;
+    }
+
+    public float drawSingleGlyph(MatrixStack matrices, int code, float x, float y, float size, int color) {
+        if (fontData == null) loadFont(jsonId);
+        if (fontData == null) return 0f;
+        GlyphData glyph = glyphs.get(code);
+        if (glyph == null || glyph.planeBounds == null) return 0f;
+
+        ensureTextureFilter();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.setShaderTexture(0, textureId);
+        applyShaderObfuscationProof();
+
+        int a = (color >> 24) & 0xFF; if (a == 0) a = 255;
+        int r = (color >> 16) & 0xFF;
+        int g = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
+
+        Tessellator tess = Tessellator.getInstance();
+        BufferBuilder buf = tess.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        Matrix4f mat = matrices.peek().getPositionMatrix();
+
+        float cy = y + (fontData.metrics.ascender * size);
+        float u0 = glyph.atlasBounds.left / fontData.atlas.width;
+        float v0 = 1f - (glyph.atlasBounds.top / fontData.atlas.height);
+        float u1 = glyph.atlasBounds.right / fontData.atlas.width;
+        float v1 = 1f - (glyph.atlasBounds.bottom / fontData.atlas.height);
+
+        float x0 = x + glyph.planeBounds.left * size;
+        float y0 = cy - glyph.planeBounds.top * size;
+        float x1 = x + glyph.planeBounds.right * size;
+        float y1 = cy - glyph.planeBounds.bottom * size;
+
+        buf.vertex(mat, x0, y0, 0.0f).texture(u0, v0).color(r, g, b, a);
+        buf.vertex(mat, x0, y1, 0.0f).texture(u0, v1).color(r, g, b, a);
+        buf.vertex(mat, x1, y1, 0.0f).texture(u1, v1).color(r, g, b, a);
+        buf.vertex(mat, x1, y0, 0.0f).texture(u1, v0).color(r, g, b, a);
+
+        try {
+            BufferRenderer.drawWithGlobalProgram(buf.end());
+        } catch (Exception ignored) {}
+
+        RenderSystem.enableDepthTest();
+        return glyph.advance * size;
+    }
+
+    public static int getMinecraftColor(char c) {
+        return switch (Character.toLowerCase(c)) {
+            case '0' -> 0x000000;
+            case '1' -> 0x0000AA;
+            case '2' -> 0x00AA00;
+            case '3' -> 0x00AAAA;
+            case '4' -> 0xAA0000;
+            case '5' -> 0xAA00AA;
+            case '6' -> 0xFFAA00;
+            case '7' -> 0xAAAAAA;
+            case '8' -> 0x555555;
+            case '9' -> 0x5555FF;
+            case 'a' -> 0x55FF55;
+            case 'b' -> 0x55FFFF;
+            case 'c' -> 0xFF5555;
+            case 'd' -> 0xFF55FF;
+            case 'e' -> 0xFFFF55;
+            case 'f' -> 0xFFFFFF;
+            default -> -1;
+        };
+    }
+
     private static Method setShaderMethod = null;
     private boolean filterSet = false; // Флаг для легальной настройки сглаживания
 
@@ -87,11 +171,12 @@ public class MsdfFont {
         if (fontData == null) loadFont(jsonId);
         if (fontData == null || text == null || text.trim().isEmpty()) return;
 
-        int a = (color >> 24) & 0xFF;
-        if (a == 0) a = 255;
-        int r = (color >> 16) & 0xFF;
-        int g = (color >> 8) & 0xFF;
-        int b = color & 0xFF;
+        int baseA = (color >> 24) & 0xFF;
+        if (baseA == 0) baseA = 255;
+        int curA = baseA;
+        int curR = (color >> 16) & 0xFF;
+        int curG = (color >> 8) & 0xFF;
+        int curB = color & 0xFF;
 
         // 🔥 ЛЕГАЛЬНОЕ СГЛАЖИВАНИЕ ЧЕРЕЗ ДВИЖОК ИГРЫ 🔥
         ensureTextureFilter();
@@ -113,7 +198,54 @@ public class MsdfFont {
         boolean hasVertices = false;
 
         for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+
+            // Обработка цветовых кодов Minecraft: §0-§f, §r, §x§r§r§g§g§b§b
+            if (c == '§' && i + 1 < text.length()) {
+                char next = Character.toLowerCase(text.charAt(i + 1));
+                if (next == 'x' && i + 13 < text.length()) {
+                    try {
+                        StringBuilder hex = new StringBuilder();
+                        for (int k = 0; k < 6; k++) {
+                            if (text.charAt(i + 2 + k * 2) == '§') {
+                                hex.append(text.charAt(i + 3 + k * 2));
+                            }
+                        }
+                        if (hex.length() == 6) {
+                            int rgb = Integer.parseInt(hex.toString(), 16);
+                            curR = (rgb >> 16) & 0xFF;
+                            curG = (rgb >> 8) & 0xFF;
+                            curB = rgb & 0xFF;
+                            i += 13;
+                            continue;
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                int mcCol = getMinecraftColor(next);
+                if (mcCol != -1) {
+                    curR = (mcCol >> 16) & 0xFF;
+                    curG = (mcCol >> 8) & 0xFF;
+                    curB = mcCol & 0xFF;
+                    i++;
+                    continue;
+                } else if (next == 'r') {
+                    curR = (color >> 16) & 0xFF;
+                    curG = (color >> 8) & 0xFF;
+                    curB = color & 0xFF;
+                    i++;
+                    continue;
+                } else if ("lmnok".indexOf(next) >= 0) {
+                    i++;
+                    continue;
+                }
+            }
+
             int code = text.codePointAt(i);
+            if (Character.isSupplementaryCodePoint(code)) {
+                i++;
+            }
+
             if (code == 32) { cx += 0.25f * size; continue; }
 
             GlyphData glyph = glyphs.get(code);
@@ -129,10 +261,10 @@ public class MsdfFont {
             float x1 = cx + glyph.planeBounds.right * size;
             float y1 = cy - glyph.planeBounds.bottom * size;
 
-            buf.vertex(mat, x0, y0, 0.0f).texture(u0, v0).color(r, g, b, a);
-            buf.vertex(mat, x0, y1, 0.0f).texture(u0, v1).color(r, g, b, a);
-            buf.vertex(mat, x1, y1, 0.0f).texture(u1, v1).color(r, g, b, a);
-            buf.vertex(mat, x1, y0, 0.0f).texture(u1, v0).color(r, g, b, a);
+            buf.vertex(mat, x0, y0, 0.0f).texture(u0, v0).color(curR, curG, curB, curA);
+            buf.vertex(mat, x0, y1, 0.0f).texture(u0, v1).color(curR, curG, curB, curA);
+            buf.vertex(mat, x1, y1, 0.0f).texture(u1, v1).color(curR, curG, curB, curA);
+            buf.vertex(mat, x1, y0, 0.0f).texture(u1, v0).color(curR, curG, curB, curA);
 
             cx += glyph.advance * size;
             hasVertices = true;
@@ -485,6 +617,7 @@ public class MsdfFont {
 
     /** Есть ли в кастомном MSDF-атласе глиф для этого юникод-кодпоинта (пробел считается всегда "своим"). */
     public boolean hasGlyph(int codepoint) {
+        if (fontData == null) loadFont(jsonId);
         return codepoint == 32 || glyphs.containsKey(codepoint);
     }
 
@@ -640,7 +773,20 @@ public class MsdfFont {
         if (fontData == null || text == null || text.trim().isEmpty()) return 0f;
         float w = 0f;
         for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                char next = Character.toLowerCase(text.charAt(i + 1));
+                if (next == 'x' && i + 13 < text.length()) {
+                    i += 13;
+                    continue;
+                }
+                i++;
+                continue;
+            }
             int code = text.codePointAt(i);
+            if (Character.isSupplementaryCodePoint(code)) {
+                i++;
+            }
             if (code == 32) { w += 0.25f * size; continue; }
             GlyphData g = glyphs.get(code);
             if (g != null) w += g.advance * size;

@@ -1,5 +1,6 @@
 package com.lexoravisauls.client.events;
 
+import com.lexoravisauls.client.core.ClientData;
 import com.lexoravisauls.client.gui.LexoraGui;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.block.BlockState;
@@ -15,10 +16,14 @@ import org.joml.Matrix4f;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class JumpCircleRenderer {
     private static final Identifier CIRCLE_TEX = Identifier.of("lexoravisauls", "textures/gui/jump_circles.png");
+    private static final Identifier CIRCLE1_TEX = Identifier.of("lexoravisauls", "textures/gui/circle1.png");
+    private static final Identifier CIRCLE4_TEX = Identifier.of("lexoravisauls", "textures/gui/circle4.png");
     private static final List<JumpEvent> activeJumps = new ArrayList<>();
 
     // Mode 1: плоский текстурный круг (оригинальный эффект)
@@ -32,8 +37,20 @@ public class JumpCircleRenderer {
     private static final float WAVE_SIZE_CAP = 2.5f; // ограничивает влияние "Jump Size" на радиус волны, чтобы не убить fps
     private static final int WAVE_Y_RANGE = 2;
 
+    private static Identifier getTextureForMode(String mode) {
+        if (mode == null) return CIRCLE_TEX;
+        String m = mode.trim().toLowerCase();
+        if (m.equals("circle 1") || m.equals("circle1") || m.equals("1")) {
+            return CIRCLE1_TEX;
+        } else if (m.equals("circle 4") || m.equals("circle4") || m.equals("4")) {
+            return CIRCLE4_TEX;
+        }
+        return CIRCLE_TEX;
+    }
+
     public static void render(MatrixStack matrices, Camera camera, float tickDelta) {
-        if (!LexoraGui.moduleStates.getOrDefault("Jump Circles", false)) return;
+        if (!LexoraGui.moduleStates.getOrDefault("Jump Circles", false) &&
+            !ClientData.moduleStates.getOrDefault("Jump Circles", false)) return;
 
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null || activeJumps.isEmpty()) return;
@@ -41,9 +58,10 @@ public class JumpCircleRenderer {
         activeJumps.removeIf(jump -> jump.isFinished);
         if (activeJumps.isEmpty()) return;
 
-        float circleSize = LexoraGui.numSettings.getOrDefault("Jump Size", 1.8f);
-        float circleSpeed = LexoraGui.numSettings.getOrDefault("Jump Speed", 1.2f);
-        String effectMode = LexoraGui.modeSettings.getOrDefault("Jump Circle Mode", "Circle");
+        float circleSize = ClientData.numSettings.getOrDefault("Jump Size",
+                           LexoraGui.numSettings.getOrDefault("Jump Size", 1.8f));
+        float circleSpeed = ClientData.numSettings.getOrDefault("Jump Speed",
+                            LexoraGui.numSettings.getOrDefault("Jump Speed", 1.2f));
         long currentTime = System.currentTimeMillis();
 
         boolean needsDraw = false;
@@ -56,27 +74,46 @@ public class JumpCircleRenderer {
         }
         if (!needsDraw) return;
 
-        if (effectMode.equals("Wave")) {
-            renderWaves(matrices, camera, mc, circleSize, circleSpeed, currentTime);
-        } else {
-            renderCircles(matrices, camera, circleSize, circleSpeed, currentTime);
+        List<JumpEvent> waveJumps = new ArrayList<>();
+        Map<Identifier, List<JumpEvent>> textureJumps = new HashMap<>();
+
+        for (JumpEvent jump : activeJumps) {
+            if ("Wave".equalsIgnoreCase(jump.mode)) {
+                waveJumps.add(jump);
+            } else {
+                Identifier tex = getTextureForMode(jump.mode);
+                textureJumps.computeIfAbsent(tex, k -> new ArrayList<>()).add(jump);
+            }
+        }
+
+        if (!waveJumps.isEmpty()) {
+            renderWaves(matrices, camera, mc, circleSize, circleSpeed, currentTime, waveJumps);
+        }
+
+        if (!textureJumps.isEmpty()) {
+            for (Map.Entry<Identifier, List<JumpEvent>> entry : textureJumps.entrySet()) {
+                renderCircles(matrices, camera, circleSize, circleSpeed, currentTime, entry.getKey(), entry.getValue());
+            }
         }
     }
 
     public static void onJump(double x, double y, double z) {
-        if (!LexoraGui.moduleStates.getOrDefault("Jump Circles", false)) return;
-        activeJumps.add(new JumpEvent(x, y + 0.05, z));
+        if (!LexoraGui.moduleStates.getOrDefault("Jump Circles", false) &&
+            !ClientData.moduleStates.getOrDefault("Jump Circles", false)) return;
+        String effectMode = ClientData.modeSettings.getOrDefault("Jump Circle Mode",
+                            LexoraGui.modeSettings.getOrDefault("Jump Circle Mode", "Circle"));
+        activeJumps.add(new JumpEvent(x, y + 0.05, z, effectMode));
     }
 
     // ---------------------------------------------------------------------
     // Mode 1: плоский текстурный круг
     // ---------------------------------------------------------------------
 
-    private static void renderCircles(MatrixStack matrices, Camera camera, float circleSize, float circleSpeed, long currentTime) {
+    private static void renderCircles(MatrixStack matrices, Camera camera, float circleSize, float circleSpeed, long currentTime, Identifier texture, List<JumpEvent> jumps) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
-        RenderSystem.setShaderTexture(0, CIRCLE_TEX);
+        RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShader(net.minecraft.client.gl.ShaderProgramKeys.POSITION_TEX_COLOR);
 
         matrices.push();
@@ -87,7 +124,7 @@ public class JumpCircleRenderer {
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         boolean hasVertices = false;
 
-        for (JumpEvent jump : activeJumps) {
+        for (JumpEvent jump : jumps) {
             float progress = (currentTime - jump.startTime) / (1000.0f / circleSpeed);
             if (progress >= 1.0f) {
                 jump.isFinished = true;
@@ -109,21 +146,19 @@ public class JumpCircleRenderer {
             hasVertices = true;
         }
 
-        var built = buffer.end();
-        if (hasVertices) BufferRenderer.drawWithGlobalProgram(built);
+        BuiltBuffer built = buffer.endNullable();
+        if (hasVertices && built != null) BufferRenderer.drawWithGlobalProgram(built);
 
         matrices.pop();
         RenderSystem.enableCull();
     }
 
     private static int getCircleColor(float progress) {
-        String colorMode = LexoraGui.modeSettings.getOrDefault("Jump Circle Color Mode", "Theme");
+        String colorMode = ClientData.modeSettings.getOrDefault("Jump Circle Color Mode",
+                           LexoraGui.modeSettings.getOrDefault("Jump Circle Color Mode", "Theme"));
         if (colorMode.equals("Custom")) {
-            // ВАЖНО: colorSettings хранит цвета в формате HSV (hue, saturation, value),
-            // как и везде в остальном GUI (см. ModernClickGui#getThemeColor). Раньше тут
-            // компоненты трактовались как сырые RGB, из-за чего белый цвет (s=0, v=1)
-            // превращался в синий/фиолетовый оттенок.
-            float[] c = LexoraGui.colorSettings.getOrDefault("Jump Circle Custom Color", new float[]{0.2f, 1f, 0.93f});
+            float[] c = ClientData.colorSettings.getOrDefault("Jump Circle Custom Color",
+                        LexoraGui.colorSettings.getOrDefault("Jump Circle Custom Color", new float[]{0.2f, 1f, 0.93f}));
             return Color.HSBtoRGB(c[0], c[1], c[2]) & 0xFFFFFF;
         }
         return LexoraGui.getThemeColor(progress * 0.5f);
@@ -135,11 +170,11 @@ public class JumpCircleRenderer {
 
     private record WaveBlock(BlockPos pos, float localAlpha, float r, float g, float b) {}
 
-    private static void renderWaves(MatrixStack matrices, Camera camera, MinecraftClient mc, float circleSize, float circleSpeed, long currentTime) {
+    private static void renderWaves(MatrixStack matrices, Camera camera, MinecraftClient mc, float circleSize, float circleSpeed, long currentTime, List<JumpEvent> waveJumps) {
         float sizeScale = Math.min(circleSize, WAVE_SIZE_CAP);
 
         List<WaveBlock> blocks = new ArrayList<>();
-        forEachWaveBlock(mc, sizeScale, circleSpeed, currentTime, blocks::add);
+        forEachWaveBlock(mc, sizeScale, circleSpeed, currentTime, waveJumps, blocks::add);
 
         if (blocks.isEmpty()) return; // нечего рисовать в этом кадре — иначе end() крашнется на пустом буфере
 
@@ -183,12 +218,12 @@ public class JumpCircleRenderer {
         void accept(WaveBlock block);
     }
 
-    private static void forEachWaveBlock(MinecraftClient mc, float sizeScale, float circleSpeed, long currentTime, WaveBlockConsumer consumer) {
+    private static void forEachWaveBlock(MinecraftClient mc, float sizeScale, float circleSpeed, long currentTime, List<JumpEvent> waveJumps, WaveBlockConsumer consumer) {
         // Mutable-курсор для проверки блока — не аллоцируем BlockPos на каждую
         // клетку перебора, только на те, что реально пойдут в рендер.
         BlockPos.Mutable cursor = new BlockPos.Mutable();
 
-        for (JumpEvent jump : activeJumps) {
+        for (JumpEvent jump : waveJumps) {
             float progress = (currentTime - jump.startTime) / (1000.0f / circleSpeed);
             if (progress >= 1.0f) {
                 jump.isFinished = true;
@@ -362,12 +397,14 @@ public class JumpCircleRenderer {
     private static class JumpEvent {
         final double x, y, z;
         final long startTime;
+        final String mode;
         boolean isFinished = false;
 
-        JumpEvent(double x, double y, double z) {
+        JumpEvent(double x, double y, double z, String mode) {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.mode = mode;
             this.startTime = System.currentTimeMillis();
         }
     }

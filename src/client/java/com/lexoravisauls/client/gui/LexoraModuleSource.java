@@ -27,7 +27,7 @@ public final class LexoraModuleSource {
         CATEGORIES.put("Visual", List.of(
                 "Target ESP", "Animations", "Aspect Ratio", "View Model", "Hit Sounds",
                 "Ft Helper", "China Hat", "Particles", "Jump Circles", "Item Physics",
-                "Hit Color", "Hit Wave", "Prediction", "Full Bright", "Block Overlay",
+                "Hit Color", "Hit Wave", "Hit Bubble", "Prediction", "Full Bright", "Block Overlay",
                 "Hand Shaders", "Trails", "Custom Hitboxes", "Nimb", "World Customizer",
                 "AuraParticles", "Motion Clones", "Kill Effect"
         ));

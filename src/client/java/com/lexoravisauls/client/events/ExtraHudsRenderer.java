@@ -5,6 +5,7 @@ import com.lexoravisauls.client.gui.HudManager;
 import com.lexoravisauls.client.gui.LexoraGui;
 import com.lexoravisauls.client.gui.LexoraIcons;
 import com.lexoravisauls.client.gui.MsdfFont;
+import com.lexoravisauls.client.gui.modern.ModernTheme;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -39,6 +40,11 @@ public class ExtraHudsRenderer {
 
     private static float coolAlpha = 0f, coolScale = 0f, coolAnimW = 105f, coolAnimH = 22f;
     private static float coolScaleV = 0f, coolWV = 0f, coolHV = 0f;
+
+    private static float keyAlignAnim = 0f;
+    private static float armAlignAnim = 0f;
+    private static float invAlignAnim = 0f;
+    private static float coolAlignAnim = 0f;
 
     // --- РАЗМЕРЫ ДЛЯ ХИТБОКСОВ (HudManager Drag) ---
     public static int keybindsW = 100, keybindsH = 22;
@@ -95,7 +101,8 @@ public class ExtraHudsRenderer {
 
         List<String> activeMods = new ArrayList<>();
         List<String> activeKeys = new ArrayList<>();
-        float targetW = 95f;
+        boolean neo = isNeoGlass("Keybinds");
+        float targetW = neo ? 104f : 95f;
 
         for (Map.Entry<String, Integer> entry : ClientData.moduleBinds.entrySet()) {
             String mod = entry.getKey();
@@ -107,7 +114,8 @@ public class ExtraHudsRenderer {
             activeMods.add(mod);
             activeKeys.add(keyStr);
 
-            float w = 24f + width(mod, 7.5f) + 16f + width(keyStr, 7.5f);
+            float kw = neo ? Math.max(14f, width(keyStr.replace("[", "").replace("]", ""), 6.5f) + 6f) : width(keyStr, 7.5f);
+            float w = 24f + width(mod, 7.5f) + 16f + kw + (neo ? 8f : 0f);
             if (w > targetW) targetW = w;
         }
 
@@ -116,7 +124,13 @@ public class ExtraHudsRenderer {
         }
 
         boolean shouldShow = enabled && (!activeMods.isEmpty() || showPreview);
-        float targetH = 22f + (activeMods.isEmpty() && showPreview ? 16f : activeMods.size() * 16f);
+        float targetH;
+        if (neo) {
+            float botH = Math.max(19f, activeMods.isEmpty() && showPreview ? 18f : activeMods.size() * 18f + 6f);
+            targetH = 21f + botH;
+        } else {
+            targetH = 24f + (activeMods.isEmpty() && showPreview ? 18f : activeMods.size() * 18f + 4f);
+        }
 
         keyAlpha += ((shouldShow ? 1.0f : 0.0f) - keyAlpha) * 0.15f;
         float baseScale = getNum("Keybinds Scale", 1.0f);
@@ -143,24 +157,77 @@ public class ExtraHudsRenderer {
         ms.translate(-(x + keybindsW / 2f), -(y + keybindsH / 2f), 0);
 
         int alpha = (int) (keyAlpha * 255);
-        drawPanel(context, x, y, keybindsW, keybindsH, alpha, "Keybinds"); // Передаем Имя модуля
 
-        // Шапка
+        if (neo) {
+            renderKimikoTwoBubbleKeybinds(context, x, y, alpha, activeMods, activeKeys, showPreview);
+        } else {
+            renderClassicKeybinds(context, x, y, alpha, activeMods, activeKeys, showPreview);
+        }
+
+        ms.pop();
+    }
+
+    private static void renderKimikoTwoBubbleKeybinds(DrawContext context, float x, float y, int alpha,
+                                                      List<String> activeMods, List<String> activeKeys, boolean showPreview) {
+        boolean blurEnabled = ClientData.moduleStates.containsKey("Keybinds Blur")
+                ? ClientData.moduleStates.get("Keybinds Blur")
+                : LexoraGui.moduleStates.getOrDefault("Keybinds Blur", true);
+
+        // 1. ВЕРХНИЙ ПУЗЫРЬ (Иконка + Название)
+        float topW = Math.max(88f, 22f + width("Keybinds HUD", 7.5f) + 10f);
+        topW = Math.min(keybindsW, topW);
+        float topH = 18f;
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+        float screenW = mc.getWindow().getScaledWidth();
+        float targetAlign = (x + keybindsW / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+        keyAlignAnim += (targetAlign - keyAlignAnim) * 0.12f;
+        keyAlignAnim = MathHelper.clamp(keyAlignAnim, 0.0f, 1.0f);
+        float topX = x + (keybindsW - topW) * keyAlignAnim;
+
+        // 2. НИЖНИЙ ПУЗЫРЬ (Информация)
+        float botY = y + 21f;
+        float botW = keybindsW;
+        float botH = Math.max(19f, keybindsH - 21f);
+
+        HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alpha, blurEnabled, 14f);
+
+        // Верхний пузырь: Иконка + Keybinds HUD
+        LexoraIcons.draw(context, LexoraIcons.Icon.KEYBOARD, topX + 7f, y + 5.0f, 8.5f, HudThemeHelper.getTextColor(alpha));
+        drawString(context, "Keybinds HUD", topX + 19f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+        // Нижний пузырь: Чистые строки точно как в 1 виде худа
+        float currentY = botY + 4f;
+        if (activeMods.isEmpty() && showPreview) {
+            drawString(context, "No Active Binds", x + 8, currentY + 2f, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+        } else {
+            for (int i = 0; i < activeMods.size(); i++) {
+                drawString(context, activeMods.get(i), x + 8, currentY + 2f, 7.5f, HudThemeHelper.getTextColor(alpha));
+                String k = activeKeys.get(i);
+                drawString(context, k, x + keybindsW - 8 - width(k, 7.5f), currentY + 2f, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+                currentY += 18;
+            }
+        }
+    }
+
+    private static void renderClassicKeybinds(DrawContext context, float x, float y, int alpha,
+                                              List<String> activeMods, List<String> activeKeys, boolean showPreview) {
+        drawPanel(context, x, y, keybindsW, keybindsH, alpha, "Keybinds");
+
         LexoraIcons.draw(context, LexoraIcons.Icon.KEYBOARD, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
         drawString(context, "Keybinds", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
 
-        float currentY = y + 23;
+        float currentY = y + 24;
         if (activeMods.isEmpty() && showPreview) {
-            drawString(context, "No Active Binds", x + 6, currentY, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+            drawString(context, "No Active Binds", x + 8, currentY + 2f, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
         } else {
             for (int i = 0; i < activeMods.size(); i++) {
-                drawString(context, activeMods.get(i), x + 6, currentY, 7.5f, HudThemeHelper.getTextColor(alpha));
-                String keyStr = activeKeys.get(i);
-                drawString(context, keyStr, x + keybindsW - 6 - width(keyStr, 7.5f), currentY, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
-                currentY += 16;
+                drawString(context, activeMods.get(i), x + 8, currentY + 2f, 7.5f, HudThemeHelper.getTextColor(alpha));
+                String k = activeKeys.get(i);
+                drawString(context, k, x + keybindsW - 8 - width(k, 7.5f), currentY + 2f, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+                currentY += 18;
             }
         }
-        ms.pop();
     }
 
     // ==========================================================
@@ -177,8 +244,17 @@ public class ExtraHudsRenderer {
         items.removeIf(ItemStack::isEmpty);
 
         boolean shouldShow = enabled && (!items.isEmpty() || showPreview);
-        float targetW = Math.max(85f, items.isEmpty() && showPreview ? 85f : items.size() * 20f + 8f);
-        float targetH = items.isEmpty() && showPreview ? 22f : 45f;
+        boolean neo = isNeoGlass("Armor Status");
+        float topW = 82f;
+        float botW = Math.max(topW, items.isEmpty() && showPreview ? 82f : items.size() * 20f + 8f);
+        float targetW = botW;
+        float targetH;
+        if (neo) {
+            float botH = items.isEmpty() && showPreview ? 20f : 24f;
+            targetH = 21f + botH;
+        } else {
+            targetH = 46f;
+        }
 
         armAlpha += ((shouldShow ? 1.0f : 0.0f) - armAlpha) * 0.15f;
         float baseScale = getNum("Armor Status Scale", 1.0f);
@@ -205,9 +281,78 @@ public class ExtraHudsRenderer {
         ms.translate(-(x + armorW / 2f), -(y + armorH / 2f), 0);
 
         int alpha = (int) (armAlpha * 255);
-        drawPanel(context, x, y, armorW, armorH, alpha, "Armor Status"); // Передаем Имя модуля
 
-        // Шапка
+        if (neo) {
+            renderKimikoTwoBubbleArmor(context, ms, x, y, alpha, items, showPreview);
+        } else {
+            drawPanel(context, x, y, armorW, armorH, alpha, "Armor Status");
+            renderClassicArmor(context, ms, x, y, alpha, items, showPreview);
+        }
+
+        ms.pop();
+    }
+
+    private static void renderKimikoTwoBubbleArmor(DrawContext context, MatrixStack ms, float x, float y, int alpha,
+                                                   List<ItemStack> items, boolean showPreview) {
+        boolean blurEnabled = ClientData.moduleStates.containsKey("Armor Status Blur")
+                ? ClientData.moduleStates.get("Armor Status Blur")
+                : LexoraGui.moduleStates.getOrDefault("Armor Status Blur", true);
+
+        // 1. ВЕРХНИЙ ПУЗЫРЬ (Иконка + Название)
+        float topW = 82f;
+        topW = Math.min(armorW, topW);
+        float topH = 18f;
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+        float screenW = mc.getWindow().getScaledWidth();
+        float targetAlign = (x + armorW / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+        armAlignAnim += (targetAlign - armAlignAnim) * 0.12f;
+        armAlignAnim = MathHelper.clamp(armAlignAnim, 0.0f, 1.0f);
+        float topX = x + (armorW - topW) * armAlignAnim;
+
+        // 2. НИЖНИЙ ПУЗЫРЬ (Информация)
+        float botY = y + 21f;
+        float botW = armorW;
+        float botH = Math.max(20f, armorH - 21f);
+
+        // Жидкое стекло с метаболлом (mergeRadius 14px)
+        HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alpha, blurEnabled, 14f);
+
+        // Верхний пузырь: Иконка + Название
+        LexoraIcons.draw(context, LexoraIcons.Icon.SHIELD, topX + 7f, y + 5.0f, 8.5f, HudThemeHelper.getTextColor(alpha));
+        drawString(context, "Armor HUD", topX + 19f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+        // Нижний пузырь: Чистые предметы точно как в 1 виде худа
+        if (!items.isEmpty() || !showPreview) {
+            int currentX = (int) x + 4;
+            int currentY = (int) botY + 3;
+            for (ItemStack stack : items) {
+                context.drawItem(stack, currentX, currentY);
+
+                if (stack.getCount() > 1) {
+                    String cnt = String.valueOf(stack.getCount());
+                    ms.push();
+                    ms.translate(0, 0, 200);
+                    drawString(context, cnt, currentX + 17 - width(cnt, 7.5f), currentY + 9, 7.5f, HudThemeHelper.getTextColor(alpha));
+                    ms.pop();
+                }
+
+                if (stack.isDamageable()) {
+                    float damageProgress = (float) stack.getDamage() / stack.getMaxDamage();
+                    float durabilityLeft = Math.max(0.0f, 1.0f - damageProgress);
+                    if (durabilityLeft < 1.0f) {
+                        int color = MathHelper.hsvToRgb(durabilityLeft / 3.0f, 1.0f, 1.0f);
+                        drawSmoothRect(context, currentX, currentY + 16, 16, 2, 1f, HudThemeHelper.getBarTrackColor(alpha));
+                        drawSmoothRect(context, currentX, currentY + 16, (int)(16 * durabilityLeft), 2, 1f, (alpha << 24) | (color & 0xFFFFFF));
+                    }
+                }
+                currentX += 20;
+            }
+        }
+    }
+
+    private static void renderClassicArmor(DrawContext context, MatrixStack ms, float x, float y, int alpha,
+                                           List<ItemStack> items, boolean showPreview) {
         LexoraIcons.draw(context, LexoraIcons.Icon.SHIELD, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
         drawString(context, "Armor", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
 
@@ -237,7 +382,6 @@ public class ExtraHudsRenderer {
                 currentX += 20;
             }
         }
-        ms.pop();
     }
 
     // ==========================================================
@@ -247,9 +391,15 @@ public class ExtraHudsRenderer {
         boolean enabled = isModuleEnabled("Inventory HUD", false);
         boolean showPreview = mc.currentScreen instanceof LexoraGui || mc.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen;
         boolean shouldShow = enabled && (mc.player != null || showPreview);
+        boolean neo = isNeoGlass("Inventory HUD");
 
         float targetW = 12f + (9 * 18f);
-        float targetH = 22f + (3 * 18f) + 4f;
+        float targetH;
+        if (neo) {
+            targetH = 21f + (3 * 18f) + 8f;
+        } else {
+            targetH = 22f + (3 * 18f) + 4f;
+        }
 
         invAlpha += ((shouldShow ? 1.0f : 0.0f) - invAlpha) * 0.15f;
         float baseScale = getNum("Inventory HUD Scale", 1.0f);
@@ -276,14 +426,36 @@ public class ExtraHudsRenderer {
         ms.translate(-(x + invW / 2f), -(y + invH / 2f), 0);
 
         int alpha = (int) (invAlpha * 255);
-        drawPanel(context, x, y, invW, invH, alpha, "Inventory HUD"); // Передаем Имя модуля
-
-        // Шапка
-        LexoraIcons.draw(context, LexoraIcons.Icon.APPS, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
-        drawString(context, "Inventory", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
 
         int startX = (int)x + 6;
-        int startY = (int)y + 24;
+        int startY;
+
+        if (neo) {
+            float topW = 92f;
+            float topH = 18f;
+            float screenW = mc.getWindow().getScaledWidth();
+            float targetAlign = (x + invW / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+            invAlignAnim += (targetAlign - invAlignAnim) * 0.12f;
+            invAlignAnim = MathHelper.clamp(invAlignAnim, 0.0f, 1.0f);
+            float topX = x + (invW - topW) * invAlignAnim;
+
+            float botY = y + 21f;
+            float botW = invW;
+            float botH = Math.max(20f, invH - 21f);
+
+            boolean blurEnabled = isModuleEnabled("Inventory HUD Blur", true);
+            HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alpha, blurEnabled, 14f);
+
+            LexoraIcons.draw(context, LexoraIcons.Icon.APPS, topX + 7f, y + 5.0f, 8.5f, HudThemeHelper.getTextColor(alpha));
+            drawString(context, "Inventory HUD", topX + 19f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+            startY = (int)botY + 4;
+        } else {
+            drawPanel(context, x, y, invW, invH, alpha, "Inventory HUD");
+            LexoraIcons.draw(context, LexoraIcons.Icon.APPS, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
+            drawString(context, "Inventory", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
+            startY = (int)y + 24;
+        }
 
         if (mc.player != null) {
             for (int i = 9; i < 36; i++) {
@@ -348,6 +520,7 @@ public class ExtraHudsRenderer {
         }
 
         boolean shouldShow = enabled && (!cooldownItems.isEmpty() || showPreview);
+        boolean neo = isNeoGlass("Cooldowns");
         float targetW = 105f;
 
         for (ItemStack stack : cooldownItems) {
@@ -356,7 +529,12 @@ public class ExtraHudsRenderer {
             if (w > targetW) targetW = w;
         }
 
-        float targetH = 22f + (cooldownItems.isEmpty() && showPreview ? 0f : cooldownItems.size() * 18f);
+        float targetH;
+        if (neo) {
+            targetH = 21f + Math.max(20f, (cooldownItems.isEmpty() && showPreview ? 18f : cooldownItems.size() * 19f + 4f));
+        } else {
+            targetH = 22f + (cooldownItems.isEmpty() && showPreview ? 0f : cooldownItems.size() * 18f);
+        }
 
         coolAlpha += ((shouldShow ? 1.0f : 0.0f) - coolAlpha) * 0.15f;
         float baseScale = getNum("Cooldowns Scale", 1.0f);
@@ -383,34 +561,77 @@ public class ExtraHudsRenderer {
         ms.translate(-(x + coolW / 2f), -(y + coolH / 2f), 0);
 
         int alpha = (int) (coolAlpha * 255);
-        drawPanel(context, x, y, coolW, coolH, alpha, "Cooldowns"); // Передаем Имя модуля
 
-        // Шапка
-        LexoraIcons.draw(context, LexoraIcons.Icon.HOURGLASS, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
-        drawString(context, "Cooldowns", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
+        float currentY;
+        if (neo) {
+            float topW = 96f;
+            float topH = 18f;
+            float screenW = mc.getWindow().getScaledWidth();
+            float targetAlign = (x + coolW / 2.0f) < (screenW / 2.0f) ? 0.0f : 1.0f;
+            coolAlignAnim += (targetAlign - coolAlignAnim) * 0.12f;
+            coolAlignAnim = MathHelper.clamp(coolAlignAnim, 0.0f, 1.0f);
+            float topX = x + (coolW - topW) * coolAlignAnim;
 
-        float currentY = y + 24;
-        for (ItemStack stack : cooldownItems) {
-            float progress;
-            if (isPreviewMode) {
-                long elapsed = System.currentTimeMillis() - lastCooldownPreviewUpdateMs;
-                progress = Math.max(0.0f, 1.0f - (elapsed / 1500.0f));
-            } else {
-                progress = mc.player.getItemCooldownManager().getCooldownProgress(stack, tickDelta);
+            float botY = y + 21f;
+            float botW = coolW;
+            float botH = Math.max(20f, coolH - 21f);
+
+            boolean blurEnabled = isModuleEnabled("Cooldowns Blur", true);
+            HudThemeHelper.drawTwoBubblePanel(context, topX, y, topW, topH, x, botY, botW, botH, 7.0f, alpha, blurEnabled, 14f);
+
+            LexoraIcons.draw(context, LexoraIcons.Icon.HOURGLASS, topX + 7f, y + 5.0f, 8.5f, HudThemeHelper.getTextColor(alpha));
+            drawString(context, "Cooldowns HUD", topX + 19f, y + 5.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+            currentY = botY + 3.5f;
+            for (ItemStack stack : cooldownItems) {
+                float progress;
+                if (isPreviewMode) {
+                    long elapsed = System.currentTimeMillis() - lastCooldownPreviewUpdateMs;
+                    progress = Math.max(0.0f, 1.0f - (elapsed / 1500.0f));
+                } else {
+                    progress = mc.player.getItemCooldownManager().getCooldownProgress(stack, tickDelta);
+                }
+
+                context.drawItem(stack, (int)x + 6, (int)currentY - 1);
+                String name = stack.getItem().getName().getString();
+                drawString(context, name, x + 26, currentY + 1.5f, 7.5f, HudThemeHelper.getTextColor(alpha));
+
+                String pct = String.format(java.util.Locale.US, "%.0f%%", progress * 100);
+                drawString(context, pct, x + coolW - 6 - width(pct, 7.5f), currentY + 1.5f, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+
+                drawSmoothRect(context, (int)x + 26, (int)currentY + 12, (int)(coolW - 32), 1, 0.5f, HudThemeHelper.getBarTrackColor(alpha));
+                drawSmoothRect(context, (int)x + 26, (int)currentY + 12, (int)((coolW - 32) * progress), 1, 0.5f, HudThemeHelper.getTextColor(alpha));
+
+                currentY += 19;
             }
+        } else {
+            drawPanel(context, x, y, coolW, coolH, alpha, "Cooldowns");
 
-            context.drawItem(stack, (int)x + 6, (int)currentY - 2);
-            String name = stack.getItem().getName().getString();
-            drawString(context, name, x + 26, currentY + 1, 7.5f, HudThemeHelper.getTextColor(alpha));
+            LexoraIcons.draw(context, LexoraIcons.Icon.HOURGLASS, x + 6, y + 6, 9.0f, HudThemeHelper.getTextColor(alpha));
+            drawString(context, "Cooldowns", x + 18, y + 6.5f, 8.0f, HudThemeHelper.getTextColor(alpha));
 
-            String pct = String.format(java.util.Locale.US, "%.0f%%", progress * 100);
-            drawString(context, pct, x + coolW - 6 - width(pct, 7.5f), currentY + 1, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+            currentY = y + 24;
+            for (ItemStack stack : cooldownItems) {
+                float progress;
+                if (isPreviewMode) {
+                    long elapsed = System.currentTimeMillis() - lastCooldownPreviewUpdateMs;
+                    progress = Math.max(0.0f, 1.0f - (elapsed / 1500.0f));
+                } else {
+                    progress = mc.player.getItemCooldownManager().getCooldownProgress(stack, tickDelta);
+                }
 
-            // Тонкая белая полоска
-            drawSmoothRect(context, (int)x + 26, (int)currentY + 11, (int)(coolW - 32), 1, 0.5f, HudThemeHelper.getBarTrackColor(alpha));
-            drawSmoothRect(context, (int)x + 26, (int)currentY + 11, (int)((coolW - 32) * progress), 1, 0.5f, HudThemeHelper.getTextColor(alpha));
+                context.drawItem(stack, (int)x + 6, (int)currentY - 2);
+                String name = stack.getItem().getName().getString();
+                drawString(context, name, x + 26, currentY + 1, 7.5f, HudThemeHelper.getTextColor(alpha));
 
-            currentY += 18;
+                String pct = String.format(java.util.Locale.US, "%.0f%%", progress * 100);
+                drawString(context, pct, x + coolW - 6 - width(pct, 7.5f), currentY + 1, 7.5f, HudThemeHelper.getSecondaryTextColor(alpha));
+
+                drawSmoothRect(context, (int)x + 26, (int)currentY + 11, (int)(coolW - 32), 1, 0.5f, HudThemeHelper.getBarTrackColor(alpha));
+                drawSmoothRect(context, (int)x + 26, (int)currentY + 11, (int)((coolW - 32) * progress), 1, 0.5f, HudThemeHelper.getTextColor(alpha));
+
+                currentY += 18;
+            }
         }
         ms.pop();
     }
@@ -419,12 +640,26 @@ public class ExtraHudsRenderer {
     // УТИЛИТЫ ДЛЯ ОТРИСОВКИ И ФИКС БАГА С БЛЮРОМ
     // ==========================================================
 
-    private static void drawPanel(DrawContext context, float x, float y, float width, float height, int alpha, String moduleName) {
-    boolean blurEnabled = isModuleEnabled(moduleName + " Blur", true);
-    HudThemeHelper.drawHudPanel(context, x, y, width, height, 6f, alpha, blurEnabled);
-}
+    public static boolean isNeoGlass(String moduleName) {
+        return HudThemeHelper.isNeoGlass(moduleName + " Style");
+    }
 
-private static boolean isModuleEnabled(String key, boolean fallback) {
+    private static void rr(DrawContext ctx, float x, float y, float w, float h, float r, int color) {
+        if (w <= 0 || h <= 0) return;
+        RoundedRectShader.draw(ctx, x, y, w, h, r, color);
+    }
+
+    private static int a(float v) {
+        return MathHelper.clamp((int) v, 0, 255);
+    }
+
+    private static void drawPanel(DrawContext context, float x, float y, float width, float height, int alpha, String moduleName) {
+        boolean blurEnabled = isModuleEnabled(moduleName + " Blur", true);
+        boolean neo = isNeoGlass(moduleName);
+        HudThemeHelper.drawHudPanel(context, x, y, width, height, neo ? 7f : 6f, alpha, blurEnabled, neo);
+    }
+
+    private static boolean isModuleEnabled(String key, boolean fallback) {
         return LexoraGui.moduleStates.getOrDefault(key, ClientData.moduleStates.getOrDefault(key, fallback)) || ClientData.moduleStates.getOrDefault(key, fallback);
     }
 
